@@ -3,7 +3,7 @@ set -euo pipefail
 
 PHP="/opt/cpanel/ea-php83/root/usr/bin/php"
 BRANCH="dev"
-FIRST_DEPLOY=true
+FIRST_DEPLOY=false
 
 echo "🚀 Deployment started..."
 
