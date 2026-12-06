@@ -22,6 +22,11 @@ class School extends Model
         'secret',
         'is_active',
         'sms_rate_per_sms',
+        'rate_per_student',
+        'billing_contact_person',
+        'billing_phone',
+        'billing_email',
+        'billing_address',
     ];
 
     protected $hidden = [
@@ -38,6 +43,7 @@ class School extends Model
             'secret' => 'encrypted',
             'is_active' => 'boolean',
             'sms_rate_per_sms' => 'decimal:4',
+            'rate_per_student' => 'decimal:2',
         ];
     }
 
@@ -85,6 +91,22 @@ class School extends Model
     public function reports(): HasMany
     {
         return $this->hasMany(SchoolStudentReport::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(SchoolInvoice::class);
+    }
+
+    /**
+     * The student count this school reported for one month, if any.
+     */
+    public function reportFor(int $year, int $month): ?SchoolStudentReport
+    {
+        return $this->reports()
+            ->where('report_year', $year)
+            ->where('report_month', $month)
+            ->first();
     }
 
     public function latestReport(): HasOne

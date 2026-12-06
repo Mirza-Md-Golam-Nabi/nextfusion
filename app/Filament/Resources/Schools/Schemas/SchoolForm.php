@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\Schools\Schemas;
 
 use App\Models\School;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\IconPosition;
+use Filament\Support\Icons\Heroicon;
 
 class SchoolForm
 {
@@ -55,6 +58,39 @@ class SchoolForm
                             ->step(0.0001),
                     ]),
 
+                Section::make('Billing')
+                    ->description('মাসিক ইনভয়েস এখান থেকে হিসাব হয়: ওই মাসের student সংখ্যা × প্রতি student চার্জ। নিচের তথ্য ইনভয়েসের "Bill To"-তে ছাপা হবে।')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->columnSpanFull()
+                    ->schema([
+                        TextInput::make('rate_per_student')
+                            ->label('Charge per student (৳ / month)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100000)
+                            ->step(0.01),
+
+                        TextInput::make('billing_contact_person')
+                            ->label('Contact person')
+                            ->placeholder('যেমন: প্রধান শিক্ষক')
+                            ->maxLength(255),
+
+                        TextInput::make('billing_phone')
+                            ->label('Billing phone')
+                            ->tel()
+                            ->maxLength(30),
+
+                        TextInput::make('billing_email')
+                            ->label('Billing email')
+                            ->email()
+                            ->maxLength(255),
+
+                        Textarea::make('billing_address')
+                            ->label('Billing address')
+                            ->rows(2)
+                            ->columnSpanFull(),
+                    ]),
+
                 Section::make('স্কুলের .env ফাইলে যা বসবে')
                     ->description('নিচের তিনটা মান এই স্কুলের সার্ভারের .env ফাইলে বসান। Secret কাউকে দেবেন না — এটা দিয়েই স্কুলের রিপোর্ট যাচাই হয়।')
                     ->columnSpanFull()
@@ -66,7 +102,11 @@ class SchoolForm
                             ->fontFamily('mono')
                             ->copyable()
                             ->copyableState(fn (?School $record): string => $key.'='.($record?->envValues()[$key] ?? ''))
-                            ->copyMessage("{$key} লাইনটা কপি হয়েছে"),
+                            ->copyMessage("{$key} লাইনটা কপি হয়েছে")
+                            ->icon(Heroicon::OutlinedClipboardDocument)
+                            ->iconPosition(IconPosition::After)
+                            ->iconColor('primary')
+                            ->tooltip('কপি করুন'),
                         ['CENTRAL_URL', 'CENTRAL_SCHOOL_ID', 'CENTRAL_SECRET'],
                     )),
             ]);

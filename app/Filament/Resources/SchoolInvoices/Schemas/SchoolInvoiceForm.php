@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Filament\Resources\SchoolInvoices\Schemas;
+
+use App\Enums\InvoiceItemType;
+use App\Models\School;
+use App\Models\SchoolInvoice;
+use App\Services\Invoice\CreateMonthlyInvoiceService;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\TextSize;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+class SchoolInvoiceForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Invoice')
+                    ->columnSpanFull()
+                    ->columns(['default' => 1, 'sm' => 2, 'lg' => 4])
+                    ->schema([
+                        Select::make('school_id')
+                            ->label('School')
+                            ->relationship('school', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live()
+                            ->columnSpan(['default' => 1, 'sm' => 2])
+                            ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
+                                $school = $state ? School::find($state) : null;
+
+                                if ($school !== null) {
+                                    foreach (CreateMonthlyInvoiceService::billToFor($school) as $field => $value) {
+                                        $set($field, $value);
+                                    }
+                                }
+
+                                self::syncStudentFeeItem($get, $set);
+                            }),
+
+                        Select::make('billing_month')
+                            ->label('Billing month')
+                            ->options(collect(range(1, 12))->mapWithKeys(fn (int $month): array => [$month => Carbon::create(2000, $month)->format('F')]))
+                            ->default(now()->subMonthNoOverflow()->month)
+                            ->requiredWith('billing_year')
+                            ->helperText('খালি রাখলে শুধু অন্য বিলের ইনভয়েস হবে।')
+                            ->live()
+                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncStudentFeeItem($get, $set)),
+
+                        Select::make('billing_year')
+                            ->label('Billing year')
+                            ->options(collect(range(now()->year + 1, now()->year - 3))->mapWithKeys(fn (int $year): array => [$year => (string) $year]))
+                            ->default(now()->subMonthNoOverflow()->year)
+                            ->requiredWith('billing_month')
+                            ->live()
+                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncStudentFeeItem($get, $set)),
+
+                        DatePicker::make('issue_date')
+                            ->label('Issue date')
+                            ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['issue_date'])
+                            ->required()
+                            ->native(false)
+                            ->displayFormat('d M Y'),
+
+                        DatePicker::make('due_date')
+                            ->label('Due date')
+                            ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['due_date'])
+                            ->required()
+                            ->afterOrEqual('issue_date')
+                            ->native(false)
+                            ->displayFormat('d M Y'),
+                    ]),
+
+                Section::make('Bill to')
+                    ->description('স্কুল বাছাই করলে স্কুলের বিলিং তথ্য থেকে বসে যায়। এখানে বদলালে শুধু এই ইনভয়েসে বদলাবে।')
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        TextInput::make('bill_to_name')
+                            ->label('School name')
+                            ->required()
+                            ->maxLength(255),
+                        TextInput::make('bill_to_contact_person')
+                            ->label('Attention (contact person)')
+                            ->maxLength(255),
+                        TextInput::make('bill_to_phone')
+                            ->label('Phone')
+                            ->tel()
+                            ->maxLength(30),
+                        TextInput::make('bill_to_email')
+                            ->label('Email')
+                            ->email()
+                            ->maxLength(255),
+                        Textarea::make('bill_to_address')
+                            ->label('Address')
+                            ->rows(2)
+                            ->columnSpanFull(),
+                    ]),
+
+                Section::make('Items')
+                    ->description('মাসের student ফি নিজে থেকে আসে। অন্য যেকোনো বিল (setup, SMS, hosting…) "Add item" দিয়ে যোগ করুন।')
+                    ->columnSpanFull()
+                    ->schema([
+                        Repeater::make('items')
+                            ->relationship()
+                            ->hiddenLabel()
+                            ->orderColumn('sort')
+                            ->minItems(1)
+                            ->required()
+                            ->addActionLabel('Add item')
+                            ->live()
+                            ->columns(['default' => 2, 'md' => 12])
+                            ->itemLabel(fn (array $state): string => filled($state['description'] ?? null) ? Str::limit($state['description'], 70) : 'New item')
+                            ->schema([
+                                Select::make('type')
+                                    ->options(InvoiceItemType::class)
+                                    ->default(InvoiceItemType::Other->value)
+                                    ->required()
+                                    ->live()
+                                    ->afterStateUpdated(function (Set $set, InvoiceItemType|string|null $state): void {
+                                        $type = $state instanceof InvoiceItemType ? $state : InvoiceItemType::tryFrom((string) $state);
+                                        $set('unit', $type?->defaultUnit());
+                                    })
+                                    ->columnSpan(['default' => 2, 'md' => 3]),
+
+                                TextInput::make('description')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->columnSpan(['default' => 2, 'md' => 9]),
+
+                                TextInput::make('quantity')
+                                    ->numeric()
+                                    ->required()
+                                    ->minValue(0.01)
+                                    ->default(1)
+                                    ->live(onBlur: true)
+                                    ->columnSpan(['default' => 1, 'md' => 2]),
+
+                                TextInput::make('unit')
+                                    ->placeholder('যেমন: student, মাস')
+                                    ->maxLength(20)
+                                    ->columnSpan(['default' => 1, 'md' => 2]),
+
+                                TextInput::make('unit_price')
+                                    ->label('Unit price (৳)')
+                                    ->numeric()
+                                    ->required()
+                                    ->minValue(0)
+                                    ->live(onBlur: true)
+                                    ->columnSpan(['default' => 1, 'md' => 4]),
+
+                                TextEntry::make('line_amount')
+                                    ->label('Amount')
+                                    ->state(fn (Get $get): string => SchoolInvoice::money(
+                                        SchoolInvoice::fromPaisa(SchoolInvoice::lineAmountPaisa($get('quantity'), $get('unit_price'))),
+                                    ))
+                                    ->weight(FontWeight::Bold)
+                                    ->columnSpan(['default' => 1, 'md' => 4]),
+                            ]),
+                    ]),
+
+                Grid::make(['default' => 1, 'lg' => 2])
+                    ->columnSpanFull()
+                    ->schema([
+                        Section::make('Notes')
+                            ->schema([
+                                Textarea::make('notes')
+                                    ->hiddenLabel()
+                                    ->helperText('ইনভয়েসের নিচে ছাপা হবে।')
+                                    ->rows(5),
+                            ]),
+
+                        Section::make('Summary')
+                            ->columns(2)
+                            ->schema([
+                                TextInput::make('discount_amount')
+                                    ->label('Discount (৳)')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->default(0)
+                                    ->live(onBlur: true),
+
+                                TextInput::make('vat_percent')
+                                    ->label('VAT (%)')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(100)
+                                    ->default(0)
+                                    ->live(onBlur: true),
+
+                                self::summaryEntry('summary_subtotal', 'Subtotal', 'subtotal'),
+                                self::summaryEntry('summary_discount', 'Discount', 'discount'),
+                                self::summaryEntry('summary_vat', 'VAT', 'vat'),
+                                self::summaryEntry('summary_total', 'Total payable', 'total')
+                                    ->size(TextSize::Large)
+                                    ->color('primary'),
+                            ]),
+                    ]),
+            ]);
+    }
+
+    private static function summaryEntry(string $name, string $label, string $key): TextEntry
+    {
+        return TextEntry::make($name)
+            ->label($label)
+            ->weight(FontWeight::Bold)
+            ->state(fn (Get $get): string => SchoolInvoice::money(SchoolInvoice::fromPaisa(self::liveTotals($get)[$key])));
+    }
+
+    /**
+     * The same arithmetic the model saves with, run on the unsaved form state.
+     *
+     * @return array{subtotal: int, discount: int, vat: int, total: int}
+     */
+    private static function liveTotals(Get $get): array
+    {
+        $subtotalPaisa = collect($get('items') ?? [])
+            ->sum(fn (array $item): int => SchoolInvoice::lineAmountPaisa($item['quantity'] ?? 0, $item['unit_price'] ?? 0));
+
+        return SchoolInvoice::calculateTotals($subtotalPaisa, $get('discount_amount'), $get('vat_percent'));
+    }
+
+    /**
+     * Puts the chosen month's student fee line at the top of the items — the
+     * school's reported student count times its per-student rate — replacing
+     * any student fee line already there.
+     */
+    private static function syncStudentFeeItem(Get $get, Set $set): void
+    {
+        $school = filled($get('school_id')) ? School::find($get('school_id')) : null;
+        $year = (int) $get('billing_year');
+        $month = (int) $get('billing_month');
+
+        if ($school === null || $year === 0 || $month === 0) {
+            return;
+        }
+
+        $report = $school->reportFor($year, $month);
+
+        if ($report === null) {
+            Notification::make()
+                ->title("{$school->name} ".CreateMonthlyInvoiceService::monthLabel($year, $month).'-এর student সংখ্যা পাঠায়নি')
+                ->body('Student ফি-র লাইনে সংখ্যাটা নিজে লিখে দিন।')
+                ->warning()
+                ->send();
+        }
+
+        if ($school->rate_per_student === null) {
+            Notification::make()
+                ->title("{$school->name}-এর প্রতি student চার্জ ঠিক করা নেই")
+                ->body('School Management পেজে "Charge per student" বসান, অথবা এখানে unit price লিখুন।')
+                ->warning()
+                ->send();
+        }
+
+        $studentFee = CreateMonthlyInvoiceService::studentFeeItem($year, $month, $report->total_students ?? 0, (string) ($school->rate_per_student ?? 0));
+        $studentFee['type'] = InvoiceItemType::StudentFee->value;
+
+        if ($report === null) {
+            $studentFee['quantity'] = null;
+        }
+
+        $otherItems = collect($get('items') ?? [])
+            ->reject(fn (array $item): bool => self::isStudentFee($item))
+            ->reject(fn (array $item): bool => blank($item['description'] ?? null) && blank($item['unit_price'] ?? null));
+
+        $set('items', [(string) Str::uuid() => $studentFee, ...$otherItems->all()]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private static function isStudentFee(array $item): bool
+    {
+        $type = $item['type'] ?? null;
+
+        return ($type instanceof InvoiceItemType ? $type : InvoiceItemType::tryFrom((string) $type)) === InvoiceItemType::StudentFee;
+    }
+}
