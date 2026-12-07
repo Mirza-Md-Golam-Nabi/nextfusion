@@ -16,10 +16,14 @@ class SiteContentSeeder extends Seeder
      * Seed site settings, team members, testimonials and blog posts with sample content.
      *
      * Replace the sample team members and testimonials from the admin panel.
+     *
+     * In production only missing settings are added and the sample posts
+     * only while there is no post, so later deploys never overwrite what
+     * was changed in the admin panel.
      */
     public function run(): void
     {
-        Setting::setMany([
+        $this->seedSettings([
             'site_name' => 'NextFusion',
             'site_tagline' => [
                 'en' => 'Smart software for schools, businesses and everyday life.',
@@ -155,6 +159,10 @@ class SiteContentSeeder extends Seeder
             ],
         ];
 
+        if (app()->isProduction() && Post::query()->exists()) {
+            return;
+        }
+
         foreach ($posts as $post) {
             Post::query()->updateOrCreate(['slug' => $post['slug']], [
                 'product_id' => $post['product']?->id,
@@ -165,5 +173,17 @@ class SiteContentSeeder extends Seeder
                 'published_at' => $post['published_at'],
             ]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function seedSettings(array $values): void
+    {
+        if (app()->isProduction()) {
+            $values = array_diff_key($values, Setting::query()->pluck('value', 'key')->all());
+        }
+
+        Setting::setMany($values);
     }
 }

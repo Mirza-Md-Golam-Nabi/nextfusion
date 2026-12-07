@@ -11,9 +11,17 @@ class ProductSeeder extends Seeder
 {
     /**
      * Seed NextFusion's software products with bilingual sample content.
+     *
+     * In production the products are added only while there is none, so
+     * later deploys never overwrite products, features, plans or FAQs
+     * edited in the admin panel, nor bring back a deleted product.
      */
     public function run(): void
     {
+        if (app()->isProduction() && Product::query()->exists()) {
+            return;
+        }
+
         foreach ($this->products() as $index => $data) {
             $product = Product::query()->updateOrCreate(
                 ['slug' => $data['slug']],

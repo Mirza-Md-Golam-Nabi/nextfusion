@@ -12,18 +12,36 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Seed the application's database.
+     *
+     * In production deploy.sh runs this on every deploy, so every seeder
+     * here must be safe to run again: add only what is missing and never
+     * overwrite what was changed in the admin panel.
      */
     public function run(): void
     {
-        User::query()->firstOrCreate(
-            ['email' => 'admin@nextfusion.com'],
-            ['name' => 'Admin', 'password' => 'password'],
-        );
+        $this->seedAdmin();
 
         $this->call([
             ProductSeeder::class,
             SiteContentSeeder::class,
             SmsResponseCodeSeeder::class,
         ]);
+    }
+
+    /**
+     * In production the admin account is made only while there is no user
+     * at all - once one exists, a changed email or password is never reset
+     * and no second default account appears.
+     */
+    private function seedAdmin(): void
+    {
+        if (app()->isProduction() && User::query()->exists()) {
+            return;
+        }
+
+        User::query()->firstOrCreate(
+            ['email' => 'admin@nextfusion.com'],
+            ['name' => 'Admin', 'password' => 'password'],
+        );
     }
 }

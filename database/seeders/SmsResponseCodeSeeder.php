@@ -9,8 +9,8 @@ use Illuminate\Database\Seeder;
 class SmsResponseCodeSeeder extends Seeder
 {
     /**
-     * Response codes published by each SMS provider. Safe to run again —
-     * existing codes are updated in place.
+     * Response codes published by each SMS provider. Safe to run again -
+     * outside production existing codes are updated in place.
      *
      * @var array<string, array<string, string>>
      */
@@ -57,18 +57,26 @@ class SmsResponseCodeSeeder extends Seeder
         'bulksmsbd' => ['1002', '1003', '1005', '1006', '1007', '1011', '1012', '1013', '1014', '1015', '1016', '1017', '1018', '1019', '1020', '1021', '1031', '1032'],
     ];
 
+    /**
+     * In production only missing codes are added, so a message or success
+     * flag edited in the admin panel is never overwritten on a deploy.
+     */
     public function run(): void
     {
         foreach (self::CODES as $driver => $codes) {
             foreach ($codes as $code => $message) {
-                SmsResponseCode::updateOrCreate(
-                    ['driver' => SmsVendorDriver::from($driver), 'code' => (string) $code],
-                    [
-                        'message' => $message,
-                        'is_success' => in_array((string) $code, self::SUCCESS_CODES[$driver], true),
-                        'is_account_error' => in_array((string) $code, self::ACCOUNT_ERROR_CODES[$driver], true),
-                    ],
-                );
+                $identity = ['driver' => SmsVendorDriver::from($driver), 'code' => (string) $code];
+                $details = [
+                    'message' => $message,
+                    'is_success' => in_array((string) $code, self::SUCCESS_CODES[$driver], true),
+                    'is_account_error' => in_array((string) $code, self::ACCOUNT_ERROR_CODES[$driver], true),
+                ];
+
+                if (app()->isProduction()) {
+                    SmsResponseCode::query()->firstOrCreate($identity, $details);
+                } else {
+                    SmsResponseCode::query()->updateOrCreate($identity, $details);
+                }
             }
         }
     }

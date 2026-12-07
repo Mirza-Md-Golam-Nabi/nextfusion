@@ -133,18 +133,14 @@ fi
 "$PHP" artisan migrate --force
 echo "✅ Migration done"
 
-# First deploy: admin user, products and website content. Only once -
-# running it again would overwrite products and posts edited in the
-# admin panel. --force is required in production, otherwise the
-# confirmation prompt fails and stops the deploy in maintenance mode.
-if [ "$FIRST_DEPLOY" = true ]; then
-    "$PHP" artisan db:seed --force
-    echo "✅ Database seeded"
-else
-    # Add new SMS response codes (updates existing ones in place)
-    "$PHP" artisan db:seed --class=SmsResponseCodeSeeder --force
-    echo "✅ SMS response codes synced"
-fi
+# Seed on every deploy. Each seeder checks for itself what is safe in
+# production: it only adds what is missing (the admin account, products
+# and posts while there are none, settings, SMS response codes) and never
+# overwrites what was changed in the admin panel.
+# --force is required in production, otherwise the confirmation prompt
+# fails and stops the deploy while the site is still in maintenance mode.
+"$PHP" artisan db:seed --force
+echo "✅ Database seeded"
 
 # Cache clear
 "$PHP" artisan optimize:clear
