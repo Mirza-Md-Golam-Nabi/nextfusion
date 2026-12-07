@@ -38,6 +38,12 @@ return [
      */
     'sms_vendors_path' => '/api/central/sms-vendors',
 
+    /*
+     * The endpoint every school installation exposes for the central app to
+     * add a confirmed SMS recharge to its balance, relative to the school's base URL.
+     */
+    'sms_credit_path' => '/api/central/sms-credit',
+
     'pull_connect_timeout_seconds' => 10,
 
     'pull_timeout_seconds' => 20,
