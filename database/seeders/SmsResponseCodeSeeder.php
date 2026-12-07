@@ -46,13 +46,28 @@ class SmsResponseCodeSeeder extends Seeder
         'bulksmsbd' => ['202'],
     ];
 
+    /**
+     * Codes that mean the provider account itself is unusable (every SMS
+     * fails, whatever the number) - the school alerts its admins and reports
+     * it here. Only the number (1001) or success (202) are left out.
+     *
+     * @var array<string, list<string>>
+     */
+    public const ACCOUNT_ERROR_CODES = [
+        'bulksmsbd' => ['1002', '1003', '1005', '1006', '1007', '1011', '1012', '1013', '1014', '1015', '1016', '1017', '1018', '1019', '1020', '1021', '1031', '1032'],
+    ];
+
     public function run(): void
     {
         foreach (self::CODES as $driver => $codes) {
             foreach ($codes as $code => $message) {
                 SmsResponseCode::updateOrCreate(
                     ['driver' => SmsVendorDriver::from($driver), 'code' => (string) $code],
-                    ['message' => $message, 'is_success' => in_array((string) $code, self::SUCCESS_CODES[$driver], true)],
+                    [
+                        'message' => $message,
+                        'is_success' => in_array((string) $code, self::SUCCESS_CODES[$driver], true),
+                        'is_account_error' => in_array((string) $code, self::ACCOUNT_ERROR_CODES[$driver], true),
+                    ],
                 );
             }
         }

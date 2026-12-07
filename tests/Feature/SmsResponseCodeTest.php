@@ -32,6 +32,13 @@ it('seeds every BulkSMSBD code with only 202 as success', function () {
         ->and(SmsResponseCode::where('is_success', true)->pluck('code')->all())->toBe(['202']);
 });
 
+it('marks every code except success and a bad number as an account problem', function () {
+    $this->seed(SmsResponseCodeSeeder::class);
+
+    expect(SmsResponseCode::where('is_account_error', false)->pluck('code')->all())->toEqualCanonicalizing(['1001', '202'])
+        ->and(SmsResponseCode::where('code', '1032')->sole()->is_account_error)->toBeTrue();
+});
+
 it('adds a response code but not a duplicate one', function () {
     $this->seed(SmsResponseCodeSeeder::class);
 
@@ -48,7 +55,7 @@ it('adds a response code but not a duplicate one', function () {
 
 it('sends the full code list to the school with the whole body signed', function () {
     SmsResponseCode::factory()->success()->create(['code' => '202', 'message' => 'Submitted']);
-    SmsResponseCode::factory()->create(['code' => '1007', 'message' => 'Balance Insufficient']);
+    SmsResponseCode::factory()->create(['code' => '1007', 'message' => 'Balance Insufficient', 'is_account_error' => true]);
     Http::fake(['school.test/*' => Http::response(['synced' => 2])]);
 
     expect(app(PushSchoolSmsResponseCodesService::class)->handle($this->school))->toBe(2);
@@ -60,8 +67,8 @@ it('sends the full code list to the school with the whole body signed', function
         ->and($request->method())->toBe('POST')
         ->and($request->header('X-Signature')[0])->toBe(hash_hmac('sha256', $request->header('X-Timestamp')[0].'.'.$request->body(), 'test-secret'))
         ->and($request['codes'])->toEqualCanonicalizing([
-            ['driver' => 'bulksmsbd', 'code' => '202', 'message' => 'Submitted', 'is_success' => true],
-            ['driver' => 'bulksmsbd', 'code' => '1007', 'message' => 'Balance Insufficient', 'is_success' => false],
+            ['driver' => 'bulksmsbd', 'code' => '202', 'message' => 'Submitted', 'is_success' => true, 'is_account_error' => false],
+            ['driver' => 'bulksmsbd', 'code' => '1007', 'message' => 'Balance Insufficient', 'is_success' => false, 'is_account_error' => true],
         ]);
 });
 

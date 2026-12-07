@@ -66,6 +66,10 @@ class SmsResponseCodeResource extends Resource
                 Toggle::make('is_success')
                     ->label('Means the SMS was accepted')
                     ->default(false),
+                Toggle::make('is_account_error')
+                    ->label('Account problem - alert admins')
+                    ->helperText('প্রোভাইডার অ্যাকাউন্টই অচল (ভুল API key, IP whitelist নেই, balance শেষ...) - সব নাম্বারেই SMS আটকাবে। স্কুলের admin-রা notification পাবেন এবং এখানে "SMS Vendor Alerts"-এ রিপোর্ট আসবে।')
+                    ->default(false),
             ])
             ->columns(1);
     }
@@ -92,6 +96,13 @@ class SmsResponseCodeResource extends Resource
                 IconColumn::make('is_success')
                     ->label('Success')
                     ->boolean(),
+                IconColumn::make('is_account_error')
+                    ->label('Account problem')
+                    ->boolean()
+                    ->trueIcon(Heroicon::OutlinedExclamationTriangle)
+                    ->trueColor('warning')
+                    ->falseIcon(Heroicon::OutlinedMinus)
+                    ->falseColor('gray'),
             ])
             ->filters([
                 SelectFilter::make('driver')

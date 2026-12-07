@@ -21,6 +21,7 @@ class SmsResponseCode extends Model
         'code',
         'message',
         'is_success',
+        'is_account_error',
     ];
 
     protected function casts(): array
@@ -28,13 +29,16 @@ class SmsResponseCode extends Model
         return [
             'driver' => SmsVendorDriver::class,
             'is_success' => 'boolean',
+            'is_account_error' => 'boolean',
         ];
     }
 
     /**
      * The whole list in the shape a school's /api/central/sms-response-codes expects.
+     * is_account_error: the provider account itself is unusable, so the school
+     * alerts its admins and reports it back here.
      *
-     * @return list<array{driver: string, code: string, message: string, is_success: bool}>
+     * @return list<array{driver: string, code: string, message: string, is_success: bool, is_account_error: bool}>
      */
     public static function payload(): array
     {
@@ -47,6 +51,7 @@ class SmsResponseCode extends Model
                 'code' => (string) $code->code,
                 'message' => $code->message,
                 'is_success' => $code->is_success,
+                'is_account_error' => $code->is_account_error,
             ])
             ->all();
     }
