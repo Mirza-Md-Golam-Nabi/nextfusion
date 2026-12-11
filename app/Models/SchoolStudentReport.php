@@ -12,6 +12,8 @@ class SchoolStudentReport extends Model
     protected $fillable = [
         'school_id',
         'total_students',
+        'total_teachers',
+        'total_staff',
         'report_year',
         'report_month',
         'reported_at',
@@ -22,6 +24,8 @@ class SchoolStudentReport extends Model
     {
         return [
             'total_students' => 'integer',
+            'total_teachers' => 'integer',
+            'total_staff' => 'integer',
             'report_year' => 'integer',
             'report_month' => 'integer',
             'reported_at' => 'datetime',
@@ -35,6 +39,19 @@ class SchoolStudentReport extends Model
     public function getPeriodLabelAttribute(): string
     {
         return Carbon::create($this->report_year, $this->report_month)->format('F Y');
+    }
+
+    /**
+     * The reported counts in one line, e.g. "450 student(s), 25 teacher(s), 8 staff" —
+     * teachers and staff are left out when the school did not send them.
+     */
+    public function countsSummary(): string
+    {
+        return collect([
+            "{$this->total_students} student(s)",
+            $this->total_teachers === null ? null : "{$this->total_teachers} teacher(s)",
+            $this->total_staff === null ? null : "{$this->total_staff} staff",
+        ])->filter()->implode(', ');
     }
 
     // Relationships

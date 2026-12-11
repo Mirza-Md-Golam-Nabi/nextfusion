@@ -122,6 +122,34 @@ it('stores a correctly signed report pushed by a school', function () {
         ->and($report->reported_at->equalTo('2026-10-15T00:00:00+06:00'))->toBeTrue();
 });
 
+it('stores the teacher and staff counts a school pushes with its student count', function () {
+    makeReportingSchool();
+
+    pushSchoolReport(schoolReportBody(['total_teachers' => 25, 'total_staff' => 0]))
+        ->assertCreated()
+        ->assertJsonPath('total_teachers', 25)
+        ->assertJsonPath('total_staff', 0);
+
+    $report = SchoolStudentReport::sole();
+
+    expect($report->total_students)->toBe(480)
+        ->and($report->total_teachers)->toBe(25)
+        ->and($report->total_staff)->toBe(0)
+        ->and($report->countsSummary())->toBe('480 student(s), 25 teacher(s), 0 staff');
+});
+
+it('accepts a report from a school on an older version that sends no teacher or staff count', function () {
+    makeReportingSchool();
+
+    pushSchoolReport(schoolReportBody())->assertCreated();
+
+    $report = SchoolStudentReport::sole();
+
+    expect($report->total_teachers)->toBeNull()
+        ->and($report->total_staff)->toBeNull()
+        ->and($report->countsSummary())->toBe('480 student(s)');
+});
+
 it('keeps one record per school per month, updating it when another report arrives that month', function () {
     $school = makeReportingSchool();
 
@@ -211,6 +239,8 @@ it('rejects an authentic report whose numbers are unusable', function (array $ov
 })->with([
     'negative count' => [['total_students' => -1], 'total_students'],
     'count is not a number' => [['total_students' => 'many'], 'total_students'],
+    'negative teacher count' => [['total_teachers' => -1], 'total_teachers'],
+    'staff count is not a number' => [['total_staff' => 'some'], 'total_staff'],
     'bad date' => [['reported_at' => 'yesterday-ish'], 'reported_at'],
 ]);
 
@@ -242,6 +272,49 @@ it('pulls the student count from a school with a signed request and stores it', 
         ->and($school->fresh()->latestReport->is($report))->toBeTrue();
 });
 
+it('pulls the teacher and staff counts along with the student count', function () {
+    $school = makeReportingSchool();
+
+    Http::fake(['school.test/*' => Http::response([
+        'school_id' => 'school-42',
+        'total_students' => 512,
+        'total_teachers' => 30,
+        'total_staff' => 9,
+        'reported_at' => '2026-10-20T09:30:00+06:00',
+    ])]);
+
+    $this->artisan('schools:pull-student-reports')
+        ->expectsOutputToContain('Al Helal Academy: 512 student(s), 30 teacher(s), 9 staff')
+        ->assertSuccessful();
+
+    $report = $school->reports()->sole();
+
+    expect($report->total_teachers)->toBe(30)
+        ->and($report->total_staff)->toBe(9);
+});
+
+it('clears last push\'s teacher and staff counts when an older-version school answers a pull that month', function () {
+    $school = makeReportingSchool();
+
+    $this->travelTo('2026-10-20 09:00:00');
+
+    pushSchoolReport(schoolReportBody(['total_teachers' => 25, 'total_staff' => 8, 'reported_at' => now()->subDay()->toIso8601String()]))->assertCreated();
+
+    Http::fake(['school.test/*' => Http::response([
+        'school_id' => 'school-42',
+        'total_students' => 490,
+        'reported_at' => now()->toIso8601String(),
+    ])]);
+
+    app(PullSchoolStudentReportService::class)->handle($school);
+
+    $report = $school->reports()->sole();
+
+    expect($report->total_students)->toBe(490)
+        ->and($report->total_teachers)->toBeNull()
+        ->and($report->total_staff)->toBeNull();
+});
+
 it('stores nothing when a pull fails, and says why', function (Closure $fake, string $expected) {
     makeReportingSchool();
     $fake();
@@ -257,6 +330,7 @@ it('stores nothing when a pull fails, and says why', function (Closure $fake, st
     'school server errors' => [fn () => Http::fake(['school.test/*' => Http::response('oops', 500)]), '500'],
     'answer is for another school' => [fn () => Http::fake(['school.test/*' => Http::response(['school_id' => 'school-99', 'total_students' => 5, 'reported_at' => now()->toIso8601String()])]), 'প্রত্যাশিত রিপোর্টের মতো নয়'],
     'answer is not a report' => [fn () => Http::fake(['school.test/*' => Http::response(['hello' => 'world'])]), 'প্রত্যাশিত রিপোর্টের মতো নয়'],
+    'answer has a negative teacher count' => [fn () => Http::fake(['school.test/*' => Http::response(['school_id' => 'school-42', 'total_students' => 5, 'total_teachers' => -2, 'reported_at' => now()->toIso8601String()])]), 'প্রত্যাশিত রিপোর্টের মতো নয়'],
 ]);
 
 it('skips inactive schools and schools without a url when pulling everything', function () {
@@ -287,12 +361,14 @@ it('lists schools with their latest student count for an admin', function () {
 
     $school = makeReportingSchool();
     $school->reports()->create(reportMonthFor(['total_students' => 300, 'reported_at' => now()->subMonths(2), 'source' => SchoolReportSource::Push]));
-    $school->reports()->create(reportMonthFor(['total_students' => 345, 'reported_at' => now()->subDay(), 'source' => SchoolReportSource::Push]));
+    $school->reports()->create(reportMonthFor(['total_students' => 345, 'total_teachers' => 18, 'total_staff' => 6, 'reported_at' => now()->subDay(), 'source' => SchoolReportSource::Push]));
     $silent = School::factory()->create(['name' => 'Silent School']);
 
     Livewire::test(ListSchools::class)
         ->assertCanSeeTableRecords([$school, $silent])
         ->assertTableColumnStateSet('latestReport.total_students', 345, $school)
+        ->assertTableColumnStateSet('latestReport.total_teachers', 18, $school)
+        ->assertTableColumnStateSet('latestReport.total_staff', 6, $school)
         ->assertTableColumnStateSet('report_status', 'Up to date', $school)
         ->assertTableColumnStateSet('report_status', 'No report yet', $silent);
 });
@@ -316,6 +392,23 @@ it('fetches one school from its table row', function () {
         ->assertNotified('Al Helal Academy: 77 জন student');
 
     expect($school->reports()->sole()->total_students)->toBe(77);
+});
+
+it('names the teacher and staff counts too when fetching one school that sends them', function () {
+    actingAsSchoolAdmin();
+    $school = makeReportingSchool();
+
+    Http::fake(['school.test/*' => Http::response([
+        'school_id' => 'school-42',
+        'total_students' => 77,
+        'total_teachers' => 6,
+        'total_staff' => 2,
+        'reported_at' => now()->toIso8601String(),
+    ])]);
+
+    Livewire::test(ListSchools::class)
+        ->callAction(TestAction::make('pullStudentReport')->table($school))
+        ->assertNotified('Al Helal Academy: 77 জন student, 6 জন teacher, 2 জন staff');
 });
 
 it('reports which schools could not be reached when fetching all', function () {

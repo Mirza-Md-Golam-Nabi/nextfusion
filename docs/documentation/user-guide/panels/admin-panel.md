@@ -68,7 +68,7 @@
 | - | Dashboard | সারসংক্ষেপ | [ক.২](#ক২-ড্যাশবোর্ড) |
 | - | View website | পাবলিক ওয়েবসাইট নতুন ট্যাবে খোলে | [Public Website](../features/07-public-website.md) |
 | Software | Software | কোম্পানির সফটওয়্যারগুলো (ওয়েবসাইটের Services) | [Website Content](../features/01-website-content.md#১২-software---সফটওয়্যার) |
-| Software | School Management | স্কুল যোগ করা, student সংখ্যার রিপোর্ট | [School Management](../features/03-schools.md) |
+| Software | School Management | স্কুল যোগ করা, student / teacher / staff সংখ্যার রিপোর্ট | [School Management](../features/03-schools.md) |
 | Software | School Invoices | স্কুলের মাসিক ইনভয়েস ও পেমেন্ট | [School Invoices](../features/04-school-invoices.md) |
 | Software | SMS Vendors | SMS পাঠানোর প্রতিষ্ঠানের অ্যাকাউন্ট | [SMS](../features/05-sms.md#৫৪-sms-vendors) |
 | Software | SMS Response Codes | SMS প্রতিষ্ঠানের উত্তর-কোডের অর্থ | [SMS](../features/05-sms.md#৫৫-sms-response-codes) |
@@ -99,7 +99,7 @@
 
 ## ক.৭ মাসিক কাজ
 
-প্রতিটা স্কুলের সফটওয়্যার মাসে একবার (মাসের ১৫ তারিখে) নিজে থেকে তার মোট student সংখ্যা পাঠায়। তারপর:
+প্রতিটা স্কুলের সফটওয়্যার মাসে একবার (মাসের ১৫ তারিখে) নিজে থেকে তার মোট student, teacher ও staff সংখ্যা পাঠায়। তারপর:
 
 1. **School Management**-এ দেখুন কোনো স্কুল **Overdue** বা **No report yet** আছে কিনা। থাকলে **Fetch Now** চাপুন বা সেই স্কুলের সার্ভার দেখুন।
 2. পরের মাসের শুরুতে **School Invoices → Generate monthly invoices** দিয়ে আগের মাসের Draft ইনভয়েস তৈরি করুন। ([৪.৩](../features/04-school-invoices.md#৪৩-এক-ক্লিকে-সব-স্কুলের-মাসিক-ইনভয়েস))

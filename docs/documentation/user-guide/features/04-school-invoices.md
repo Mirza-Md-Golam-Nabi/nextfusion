@@ -19,7 +19,7 @@
 
 ## ৪.১ পরিচিতি
 
-প্রতিটা স্কুলকে মাসে মাসে সফটওয়্যারের বিল দেওয়া হয়। বিল = **ওই মাসের student সংখ্যা × প্রতি student চার্জ**। এর সাথে অন্য বিলও (সেটআপ, SMS, হোস্টিং, কাস্টমাইজেশন ইত্যাদি) একই ইনভয়েসে যোগ করা যায়।
+প্রতিটা স্কুলকে মাসে মাসে সফটওয়্যারের বিল দেওয়া হয়। বিল = **ওই মাসের (student + teacher + staff) সংখ্যা × প্রতি student চার্জ** - teacher ও staff-এর চার্জ student-এর সমান, তবে ইনভয়েসে তিনটা আলাদা লাইনে দেখায়। এর সাথে অন্য বিলও (সেটআপ, SMS, হোস্টিং, কাস্টমাইজেশন ইত্যাদি) একই ইনভয়েসে যোগ করা যায়।
 
 **মেনু:** Software → School Invoices
 
@@ -91,7 +91,7 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 | অংশ | কোথা থেকে আসে |
 |---|---|
 | Bill to | স্কুলের নাম ও Billing অংশের তথ্য |
-| আইটেম | একটা লাইন: *School Management Software - monthly service fee (মাস বছর)*; Qty = ওই মাসের student সংখ্যা; Unit price = স্কুলের **Charge per student** |
+| আইটেম | সর্বোচ্চ তিনটা লাইন - **Student fee**, **Teacher fee**, **Staff fee** (*School Management Software - monthly service fee for students / teachers / staff (মাস বছর)*); Qty = ওই মাসের student / teacher / staff সংখ্যা; তিনটাতেই Unit price = স্কুলের **Charge per student** |
 | Issue date | আজ |
 | Due date | আজ + **Payment due in (days)** (Site settings, ডিফল্ট ১০ দিন) |
 | VAT (%) | Site settings-এর **Default VAT (%)** |
@@ -102,6 +102,11 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 - ওই মাসের ইনভয়েস আগেই আছে (বাতিল ইনভয়েস ছাড়া)
 - স্কুল ওই মাসের student সংখ্যা পাঠায়নি
 - স্কুলের **Charge per student** ঠিক করা নেই
+
+**মনে রাখুন:**
+
+- কোনো স্কুলের teacher বা staff সংখ্যা **০** হলে সেই লাইন যোগ হয় না।
+- স্কুলের সফটওয়্যার পুরনো ভার্সনে থাকলে teacher / staff সংখ্যা আসে না। তখন ইনভয়েস **বাদ যায় না** - শুধু Student fee-র লাইন নিয়ে তৈরি হয়। দরকার হলে Draft খুলে **Add item** দিয়ে Teacher fee / Staff fee লাইন নিজে যোগ করুন।
 
 **টিপস:** একই মাসের জন্য বোতামটা দ্বিতীয়বার চাপলে কোনো ক্ষতি নেই - যাদের ইনভয়েস আগেই হয়েছে তারা বাদ যাবে, শুধু বাকিগুলোর তৈরি হবে। তাই কোনো স্কুলের রিপোর্ট দেরিতে এলে পরে আবার চাপুন।
 
@@ -117,15 +122,19 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 
 | ঘর | বিবরণ |
 |---|---|
-| School | স্কুল বাছাই করুন। বাছাই করলেই **Bill to** অংশ স্কুলের তথ্য দিয়ে পূরণ হয়, আর আইটেমের ওপরে ওই মাসের student ফি-র লাইন বসে যায়। |
+| School | স্কুল বাছাই করুন। বাছাই করলেই **Bill to** অংশ স্কুলের তথ্য দিয়ে পূরণ হয়, আর আইটেমের ওপরে ওই মাসের Student fee, Teacher fee ও Staff fee-র লাইন বসে যায়। |
 | Billing month / Billing year | কোন মাসের বিল (ডিফল্ট আগের মাস)। শুধু অন্য বিলের ইনভয়েস হলে **দুটোই খালি** করুন। একটা দিলে অন্যটাও দিতে হয়। |
 | Issue date | ইস্যুর তারিখ (ডিফল্ট আজ) |
 | Due date | শেষ তারিখ - Issue date-এর আগে হতে পারে না |
 
-মাস বা বছর বদলালে student ফি-র লাইন সেই মাসের সংখ্যা দিয়ে নিজে থেকে বদলে যায়।
+মাস বা বছর বদলালে এই তিনটা লাইন সেই মাসের সংখ্যা দিয়ে নিজে থেকে বদলে যায়। তিনটা লাইনেই **Unit price** = স্কুলের **Charge per student**। সংখ্যা বা দাম বদলাতে চাইলে লাইনের ঘরে নতুন মান লিখুন - শুধু এই ইনভয়েসে বদলাবে।
 
-- স্কুল সেই মাসের সংখ্যা পাঠায়নি → হলুদ সতর্কবার্তা আসে, আর লাইনের **Quantity** খালি থাকে। সংখ্যাটা নিজে লিখুন।
+- কোনো সংখ্যা **০** হলে (যেমন স্কুলে staff নেই) সেই লাইন আসে না।
+- স্কুল সেই মাসের সংখ্যা পাঠায়নি → হলুদ সতর্কবার্তা আসে, আর তিনটা লাইনের **Quantity** খালি থাকে। সংখ্যা নিজে লিখুন, অথবা যে লাইন লাগবে না সেটা মুছে দিন।
+- স্কুল student সংখ্যা পাঠিয়েছে কিন্তু teacher / staff সংখ্যা পাঠায়নি (পুরনো ভার্সন) → হলুদ সতর্কবার্তা *"...-এর teacher/staff সংখ্যা পাঠায়নি"*, আর Teacher fee / Staff fee লাইনের **Quantity** খালি থাকে। সংখ্যা লিখুন অথবা লাইন মুছুন।
 - স্কুলের **Charge per student** নেই → হলুদ সতর্কবার্তা আসে, **Unit price** ০ থাকে। নিজে লিখুন, অথবা স্কুলের পেজে চার্জ বসান।
+
+**মনে রাখুন:** কোনো লাইনের **Quantity** খালি রেখে **Create** চাপলে ইনভয়েস তৈরি হবে না - ঘরটা লাল হয়ে দেখাবে।
 
 **ধাপ ৩:** **Bill to** অংশ - দরকার হলে বদলান। এখানে বদলালে শুধু এই ইনভয়েসে বদলায়, স্কুলের রেকর্ডে নয়।
 
@@ -151,10 +160,10 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 
 | ঘর | বিবরণ |
 |---|---|
-| Type | Student fee / Setup / Installation / SMS recharge / Hosting / Domain / Service / Customization / Other |
+| Type | Student fee / Teacher fee / Staff fee / Setup / Installation / SMS recharge / Hosting / Domain / Service / Customization / Other |
 | Description | ইনভয়েসে যা ছাপা হবে (বাধ্যতামূলক) |
 | Quantity | পরিমাণ (০.০১ বা বেশি) |
-| Unit | একক, যেমন student, SMS, মাস। Type বাছাই করলে নিজে বসে: Student fee → `student`, SMS recharge → `SMS`। |
+| Unit | একক, যেমন student, SMS, মাস। Type বাছাই করলে নিজে বসে: Student fee → `student`, Teacher fee → `teacher`, Staff fee → `staff`, SMS recharge → `SMS`। |
 | Unit price (৳) | একক দাম |
 | Amount | Quantity × Unit price - নিজে হিসাব হয় |
 

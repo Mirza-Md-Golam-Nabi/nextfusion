@@ -35,6 +35,14 @@ beforeEach(function () {
     ]);
 });
 
+/**
+ * The form may hold an item's type as the enum or as its raw value.
+ */
+function invoiceItemTypeValue(InvoiceItemType|string|null $type): ?string
+{
+    return $type instanceof InvoiceItemType ? $type->value : $type;
+}
+
 function printUrl(SchoolInvoice $invoice): string
 {
     return Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]);
@@ -56,6 +64,33 @@ it('drafts a month invoice from the reported student count and the school rate',
         ->and($item->amount)->toBe('3000.00')
         ->and($item->description)->toContain('October 2026');
 });
+
+it('bills teachers and staff at the per-student rate on their own lines', function () {
+    $this->school->reportFor(2026, 10)->update(['total_teachers' => 20, 'total_staff' => 6]);
+
+    $invoice = app(CreateMonthlyInvoiceService::class)->handle($this->school, 2026, 10);
+
+    $items = $invoice->items()->orderBy('sort')->get();
+
+    expect($items->pluck('type')->all())->toBe([InvoiceItemType::StudentFee, InvoiceItemType::TeacherFee, InvoiceItemType::StaffFee])
+        ->and($items->pluck('quantity_label')->all())->toBe(['240', '20', '6'])
+        ->and($items->pluck('unit')->all())->toBe(['student', 'teacher', 'staff'])
+        ->and($items->pluck('amount')->all())->toBe(['3000.00', '250.00', '75.00'])
+        ->and($items[1]->description)->toContain('teachers')->toContain('October 2026')
+        ->and($invoice->total)->toBe('3325.00');
+});
+
+it('leaves out a teacher or staff line when the count is zero or was never sent', function (?int $teachers, ?int $staff, array $expectedTypes) {
+    $this->school->reportFor(2026, 10)->update(['total_teachers' => $teachers, 'total_staff' => $staff]);
+
+    $invoice = app(CreateMonthlyInvoiceService::class)->handle($this->school, 2026, 10);
+
+    expect($invoice->items()->orderBy('sort')->pluck('type')->all())->toBe($expectedTypes);
+})->with([
+    'older school version, nothing sent' => [null, null, [InvoiceItemType::StudentFee]],
+    'no staff' => [12, 0, [InvoiceItemType::StudentFee, InvoiceItemType::TeacherFee]],
+    'teacher count unknown' => [null, 4, [InvoiceItemType::StudentFee, InvoiceItemType::StaffFee]],
+]);
 
 it('refuses to bill a month twice, a month with no report, or a school with no rate', function () {
     $service = app(CreateMonthlyInvoiceService::class);
@@ -141,6 +176,8 @@ describe('admin panel', function () {
     });
 
     it('fills the student fee line when a school and month are chosen, then saves a draft', function () {
+        $this->school->reportFor(2026, 10)->update(['total_teachers' => 0, 'total_staff' => 0]);
+
         Livewire::test(CreateSchoolInvoice::class)
             ->fillForm([
                 'billing_month' => 10,
@@ -157,6 +194,52 @@ describe('admin panel', function () {
         expect($invoice->status)->toBe(InvoiceStatus::Draft)
             ->and($invoice->total)->toBe('3000.00')
             ->and($invoice->items()->sole()->type)->toBe(InvoiceItemType::StudentFee);
+    });
+
+    it('fills the student, teacher and staff lines at the per-student rate, and lets the admin change them before saving', function () {
+        $this->school->reportFor(2026, 10)->update(['total_teachers' => 20, 'total_staff' => 6]);
+
+        $component = Livewire::test(CreateSchoolInvoice::class)
+            ->fillForm([
+                'billing_month' => 10,
+                'billing_year' => 2026,
+                'school_id' => $this->school->id,
+            ]);
+
+        $items = collect($component->get('data.items'));
+
+        expect($items->map(fn (array $item): array => [invoiceItemTypeValue($item['type']), (int) $item['quantity'], (float) $item['unit_price']])->values()->all())
+            ->toBe([['student_fee', 240, 12.5], ['teacher_fee', 20, 12.5], ['staff_fee', 6, 12.5]]);
+
+        $staffKey = $items->search(fn (array $item): bool => invoiceItemTypeValue($item['type']) === 'staff_fee');
+
+        $component
+            ->set("data.items.{$staffKey}.quantity", 4)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $invoice = SchoolInvoice::sole();
+
+        expect($invoice->items()->where('type', InvoiceItemType::StaffFee)->sole()->quantity_label)->toBe('4')
+            ->and($invoice->total)->toBe('3300.00');
+    });
+
+    it('leaves the teacher and staff quantities blank with a warning when the school sent no such counts', function () {
+        Livewire::test(CreateSchoolInvoice::class)
+            ->fillForm([
+                'billing_month' => 10,
+                'billing_year' => 2026,
+                'school_id' => $this->school->id,
+            ])
+            ->assertNotified('Al Helal Academy October 2026-এর teacher/staff সংখ্যা পাঠায়নি')
+            ->assertSchemaStateSet(fn (array $state): bool => collect($state['items'])
+                ->filter(fn (array $item): bool => in_array(invoiceItemTypeValue($item['type']), ['teacher_fee', 'staff_fee'], true))
+                ->pluck('quantity')
+                ->all() === [null, null])
+            ->call('create')
+            ->assertHasFormErrors();
+
+        expect(SchoolInvoice::count())->toBe(0);
     });
 
     it('generates drafts for every billable school and reports the ones it skipped', function () {

@@ -17,7 +17,7 @@ class PullSchoolStudentReports extends Command
     /**
      * @var string
      */
-    protected $description = 'Ask every active school for its current student count and save it.';
+    protected $description = 'Ask every active school for its current student, teacher and staff counts and save them.';
 
     public function handle(PullSchoolStudentReportService $pullReport): int
     {
@@ -35,7 +35,7 @@ class PullSchoolStudentReports extends Command
             try {
                 $report = $pullReport->handle($school);
 
-                $this->info("{$school->name}: {$report->total_students} student(s)");
+                $this->info("{$school->name}: {$report->countsSummary()}");
             } catch (Throwable $exception) {
                 $failed++;
                 report($exception);

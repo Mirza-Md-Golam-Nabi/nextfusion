@@ -20,7 +20,7 @@ class PullSchoolStudentReportService
     ) {}
 
     /**
-     * স্কুলের সার্ভারকে এখনই জিজ্ঞেস করে তার student সংখ্যা এনে ইতিহাসে সেভ করে।
+     * স্কুলের সার্ভারকে এখনই জিজ্ঞেস করে তার student, teacher ও staff সংখ্যা এনে ইতিহাসে সেভ করে।
      * Request-টা স্কুলের secret দিয়ে সই করা থাকে, নইলে স্কুল উত্তর দেয় না।
      *
      * @throws RuntimeException when the school has no base URL or answers with something unusable
@@ -49,6 +49,9 @@ class PullSchoolStudentReportService
         $isUsable = Validator::make($report, [
             'school_id' => ['required', 'string'],
             'total_students' => ['required', 'integer', 'min:0'],
+            // A school on an older version answers without these.
+            'total_teachers' => ['nullable', 'integer', 'min:0'],
+            'total_staff' => ['nullable', 'integer', 'min:0'],
             'reported_at' => ['required', 'date'],
         ])->passes();
 
@@ -61,6 +64,8 @@ class PullSchoolStudentReportService
             (int) $report['total_students'],
             Carbon::parse($report['reported_at']),
             SchoolReportSource::Pull,
+            isset($report['total_teachers']) ? (int) $report['total_teachers'] : null,
+            isset($report['total_staff']) ? (int) $report['total_staff'] : null,
         );
     }
 

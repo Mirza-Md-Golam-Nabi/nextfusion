@@ -182,7 +182,7 @@ Header: `X-School-Id` (school_code), `X-Timestamp`, `X-Signature` (raw body-র 
 
 | Service | Method + স্কুলের path | Signed payload | স্কুলের সফল উত্তর |
 |---|---|---|---|
-| `PullSchoolStudentReportService` | `GET /api/central/student-report` | `school_code` (body নেই) | `{school_id, total_students, reported_at}` |
+| `PullSchoolStudentReportService` | `GET /api/central/student-report` | `school_code` (body নেই) | `{school_id, total_students, total_teachers?, total_staff?, reported_at}` (teacher / staff পুরনো ভার্সনের স্কুলে আসে না) |
 | `PushSchoolSmsRateService` | `POST /api/central/sms-rate` | JSON body `{rate_per_sms}` | `{rate_per_sms}` (numeric) |
 | `PushSchoolSmsResponseCodesService` | `POST /api/central/sms-response-codes` | `{codes: SmsResponseCode::payload()}` | `{synced}` (int) |
 | `PushSchoolSmsVendorsService` | `POST /api/central/sms-vendors` | `{vendors: SmsVendor::payloadFor($school)}` | `{synced}` (int) |

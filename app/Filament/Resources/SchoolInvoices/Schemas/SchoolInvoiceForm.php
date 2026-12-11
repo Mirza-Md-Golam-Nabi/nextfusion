@@ -50,7 +50,7 @@ class SchoolInvoiceForm
                                     }
                                 }
 
-                                self::syncStudentFeeItem($get, $set);
+                                self::syncHeadcountFeeItems($get, $set);
                             }),
 
                         Select::make('billing_month')
@@ -60,7 +60,7 @@ class SchoolInvoiceForm
                             ->requiredWith('billing_year')
                             ->helperText('খালি রাখলে শুধু অন্য বিলের ইনভয়েস হবে।')
                             ->live()
-                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncStudentFeeItem($get, $set)),
+                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
 
                         Select::make('billing_year')
                             ->label('Billing year')
@@ -68,7 +68,7 @@ class SchoolInvoiceForm
                             ->default(now()->subMonthNoOverflow()->year)
                             ->requiredWith('billing_month')
                             ->live()
-                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncStudentFeeItem($get, $set)),
+                            ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
 
                         DatePicker::make('issue_date')
                             ->label('Issue date')
@@ -114,7 +114,7 @@ class SchoolInvoiceForm
                     ]),
 
                 Section::make('Items')
-                    ->description('মাসের student ফি নিজে থেকে আসে। অন্য যেকোনো বিল (setup, SMS, hosting…) "Add item" দিয়ে যোগ করুন।')
+                    ->description('মাসের student, teacher ও staff ফি নিজে থেকে আসে - দরকার হলে সংখ্যা বা দাম বদলান। অন্য যেকোনো বিল (setup, SMS, hosting…) "Add item" দিয়ে যোগ করুন।')
                     ->columnSpanFull()
                     ->schema([
                         Repeater::make('items')
@@ -237,11 +237,12 @@ class SchoolInvoiceForm
     }
 
     /**
-     * Puts the chosen month's student fee line at the top of the items — the
-     * school's reported student count times its per-student rate — replacing
-     * any student fee line already there.
+     * Puts the chosen month's per-head lines at the top of the items — the
+     * school's reported student, teacher and staff counts, each times its
+     * per-student rate — replacing any such lines already there. A count of 0
+     * leaves its line out; an unknown count leaves the quantity blank to fill.
      */
-    private static function syncStudentFeeItem(Get $get, Set $set): void
+    private static function syncHeadcountFeeItems(Get $get, Set $set): void
     {
         $school = filled($get('school_id')) ? School::find($get('school_id')) : null;
         $year = (int) $get('billing_year');
@@ -251,12 +252,19 @@ class SchoolInvoiceForm
             return;
         }
 
+        $monthLabel = CreateMonthlyInvoiceService::monthLabel($year, $month);
         $report = $school->reportFor($year, $month);
 
         if ($report === null) {
             Notification::make()
-                ->title("{$school->name} ".CreateMonthlyInvoiceService::monthLabel($year, $month).'-এর student সংখ্যা পাঠায়নি')
-                ->body('Student ফি-র লাইনে সংখ্যাটা নিজে লিখে দিন।')
+                ->title("{$school->name} {$monthLabel}-এর student, teacher ও staff সংখ্যা পাঠায়নি")
+                ->body('Student, Teacher ও Staff ফি-র লাইনে সংখ্যা নিজে লিখে দিন, অথবা যে লাইন লাগবে না সেটা মুছে দিন।')
+                ->warning()
+                ->send();
+        } elseif ($report->total_teachers === null || $report->total_staff === null) {
+            Notification::make()
+                ->title("{$school->name} {$monthLabel}-এর teacher/staff সংখ্যা পাঠায়নি")
+                ->body('স্কুলের সফটওয়্যার সম্ভবত পুরনো ভার্সনে আছে। Teacher/Staff ফি-র লাইনে সংখ্যা নিজে লিখুন, অথবা লাইনটা মুছে দিন।')
                 ->warning()
                 ->send();
         }
@@ -269,27 +277,29 @@ class SchoolInvoiceForm
                 ->send();
         }
 
-        $studentFee = CreateMonthlyInvoiceService::studentFeeItem($year, $month, $report->total_students ?? 0, (string) ($school->rate_per_student ?? 0));
-        $studentFee['type'] = InvoiceItemType::StudentFee->value;
+        $headcountItems = collect(CreateMonthlyInvoiceService::reportedHeadcounts($report))
+            ->reject(fn (?int $count, string $type): bool => $type !== InvoiceItemType::StudentFee->value && $count === 0)
+            ->mapWithKeys(function (?int $count, string $type) use ($year, $month, $school): array {
+                $item = CreateMonthlyInvoiceService::headcountFeeItem(InvoiceItemType::from($type), $year, $month, $count, (string) ($school->rate_per_student ?? 0));
+                $item['type'] = $type;
 
-        if ($report === null) {
-            $studentFee['quantity'] = null;
-        }
+                return [(string) Str::uuid() => $item];
+            });
 
         $otherItems = collect($get('items') ?? [])
-            ->reject(fn (array $item): bool => self::isStudentFee($item))
+            ->reject(fn (array $item): bool => self::isHeadcountFee($item))
             ->reject(fn (array $item): bool => blank($item['description'] ?? null) && blank($item['unit_price'] ?? null));
 
-        $set('items', [(string) Str::uuid() => $studentFee, ...$otherItems->all()]);
+        $set('items', [...$headcountItems->all(), ...$otherItems->all()]);
     }
 
     /**
      * @param  array<string, mixed>  $item
      */
-    private static function isStudentFee(array $item): bool
+    private static function isHeadcountFee(array $item): bool
     {
         $type = $item['type'] ?? null;
 
-        return ($type instanceof InvoiceItemType ? $type : InvoiceItemType::tryFrom((string) $type)) === InvoiceItemType::StudentFee;
+        return ($type instanceof InvoiceItemType ? $type : InvoiceItemType::tryFrom((string) $type))?->isHeadcountFee() ?? false;
     }
 }

@@ -37,6 +37,17 @@ class ReportsRelationManager extends RelationManager
                     ->sortable()
                     ->weight('bold'),
 
+                // Empty for months before schools sent these, and for schools on an older version.
+                TextColumn::make('total_teachers')
+                    ->label('Teachers')
+                    ->numeric()
+                    ->placeholder('—'),
+
+                TextColumn::make('total_staff')
+                    ->label('Staff')
+                    ->numeric()
+                    ->placeholder('—'),
+
                 TextColumn::make('source')
                     ->badge(),
 

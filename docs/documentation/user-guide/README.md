@@ -3,7 +3,7 @@
 এই নির্দেশিকায় NextFusion-এর অ্যাডমিন প্যানেলের প্রতিটা ফিচার কীভাবে ব্যবহার করতে হয়, তা ধাপে ধাপে লেখা আছে। NextFusion-এর দুটো অংশ আছে:
 
 - **পাবলিক ওয়েবসাইট** - কোম্পানির সফটওয়্যার, প্রাইসিং, ব্লগ, টিম ও যোগাযোগের পেজ। সবাই দেখতে পারে।
-- **অ্যাডমিন প্যানেল** (`/admin`) - ওয়েবসাইটের লেখা ও ছবি বদলানো, সব স্কুলের হিসাব রাখা (student সংখ্যা, মাসিক ইনভয়েস, পেমেন্ট), এবং স্কুলগুলোর SMS নিয়ন্ত্রণ।
+- **অ্যাডমিন প্যানেল** (`/admin`) - ওয়েবসাইটের লেখা ও ছবি বদলানো, সব স্কুলের হিসাব রাখা (student / teacher / staff সংখ্যা, মাসিক ইনভয়েস, পেমেন্ট), এবং স্কুলগুলোর SMS নিয়ন্ত্রণ।
 
 এই নির্দেশিকা NextFusion-এর নিজস্ব অ্যাডমিনদের জন্য, স্কুলের জন্য নয়। স্কুলের নিজের সফটওয়্যারের নির্দেশিকা স্কুল ম্যানেজমেন্ট প্রজেক্টে আলাদা আছে।
 
@@ -29,7 +29,7 @@
 |---|---|---|---|
 | ১ | Website Content | সফটওয়্যার, প্রাইসিং, FAQ, ডেমো, ব্লগ, টিম, ক্লায়েন্ট রিভিউ | [features/01-website-content.md](features/01-website-content.md) |
 | ২ | Contact Messages | ওয়েবসাইটের যোগাযোগ ফর্মে আসা মেসেজ | [features/02-contact-messages.md](features/02-contact-messages.md) |
-| ৩ | School Management | স্কুল যোগ করা, সংযোগের তথ্য, student সংখ্যার রিপোর্ট | [features/03-schools.md](features/03-schools.md) |
+| ৩ | School Management | স্কুল যোগ করা, সংযোগের তথ্য, student / teacher / staff সংখ্যার রিপোর্ট | [features/03-schools.md](features/03-schools.md) |
 | ৪ | School Invoices | মাসিক ইনভয়েস, অন্য বিল, পেমেন্ট, প্রিন্ট | [features/04-school-invoices.md](features/04-school-invoices.md) |
 | ৫ | SMS | প্রতি SMS চার্জ, SMS Vendor, Response Code, রিচার্জ, Vendor Alert | [features/05-sms.md](features/05-sms.md) |
 | ৬ | Site Settings | যোগাযোগের তথ্য, সোশ্যাল লিংক, ইনভয়েসের তথ্য | [features/06-settings.md](features/06-settings.md) |

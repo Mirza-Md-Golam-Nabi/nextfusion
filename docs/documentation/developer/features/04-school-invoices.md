@@ -52,7 +52,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ### `school_invoice_items`
 
-`school_invoice_id` (cascade), `type` (`InvoiceItemType`), `description`, `quantity` (decimal 10,2), `unit`, `unit_price`, `amount` (= quantity × unit_price, হিসাব করা), `sort`।
+`school_invoice_id` (cascade), `type` (`InvoiceItemType`: `student_fee`, `teacher_fee`, `staff_fee`, `setup`, `sms`, `hosting`, `service`, `other`; প্রথম তিনটা `headcountFees()` - মাসিক মাথাপিছু লাইন), `description`, `quantity` (decimal 10,2), `unit`, `unit_price`, `amount` (= quantity × unit_price, হিসাব করা), `sort`।
 
 ### `school_invoice_payments`
 
@@ -90,7 +90,20 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 - `hasInvoiceFor()` - সেই মাসের **cancelled নয়** এমন ইনভয়েস আছে
 - `reportFor($year, $month)` null
 
-নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`) + একটা `studentFeeItem()` (type StudentFee, description `School Management Software - monthly service fee (F Y)` (কোডে em dash), qty = student, unit `student`, unit_price = rate)।
+নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`) + `headcountFeeItems()`-এর লাইনগুলো।
+
+**মাথাপিছু লাইন** (`headcountFeeItems($year, $month, $report, $rate)`):
+
+| Type | qty | unit | কখন যোগ হয় |
+|---|---|---|---|
+| `StudentFee` | `total_students` | `student` | সবসময় |
+| `TeacherFee` | `total_teachers` | `teacher` | count > 0 হলে |
+| `StaffFee` | `total_staff` | `staff` | count > 0 হলে |
+
+- তিনটাতেই unit_price = স্কুলের `rate_per_student` - teacher / staff-এর আলাদা rate নেই।
+- Teacher / staff count null (পুরনো ভার্সনের স্কুল) বা 0 হলে লাইন বাদ - student-এর বিল আটকায় না; admin চাইলে পরে হাতে যোগ করবেন।
+- description `School Management Software - monthly service fee for {students|teachers|staff} (F Y)` (কোডে em dash); `sort` 0 / 1 / 2।
+- `headcountFeeItem($type, ...)` একটা লাইন বানায় (count null → quantity null); `reportedHeadcounts(?$report)` type value → count (null = জানা নেই) - ফর্মও এই দুটো ব্যবহার করে।
 
 `GenerateMonthlyInvoicesService::handle($year, $month)` - সব active স্কুলে লুপ, `['created' => int, 'skipped' => list<string>]`।
 
@@ -100,9 +113,14 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 `SchoolInvoiceForm`:
 
-- `school_id` live → `billToFor()` দিয়ে bill_to ঘর `$set`, তারপর `syncStudentFeeItem()`
-- `billing_month` / `billing_year` - `requiredWith` একে অপরের; live → `syncStudentFeeItem()`
-- `syncStudentFeeItem()` - স্কুল + মাস + বছর থাকলে: রিপোর্ট না থাকলে warning ও quantity null; rate না থাকলে warning ও unit_price 0; আগের student_fee লাইন সরিয়ে, খালি লাইন বাদ দিয়ে, student fee লাইন সবার আগে (`Str::uuid()` key)
+- `school_id` live → `billToFor()` দিয়ে bill_to ঘর `$set`, তারপর `syncHeadcountFeeItems()`
+- `billing_month` / `billing_year` - `requiredWith` একে অপরের; live → `syncHeadcountFeeItems()`
+- `syncHeadcountFeeItems()` - স্কুল + মাস + বছর থাকলে Student / Teacher / Staff fee লাইন বসায়:
+  - রিপোর্ট নেই → warning, তিনটা লাইনই quantity null
+  - রিপোর্ট আছে কিন্তু teacher বা staff null → warning "...-এর teacher/staff সংখ্যা পাঠায়নি", সেই লাইন quantity null (admin সংখ্যা লেখেন বা লাইন মোছেন; null থাকলে quantity required-এ সেভ আটকায়)
+  - teacher / staff 0 → সেই লাইন বাদ
+  - rate না থাকলে warning ও unit_price 0
+  - আগের তিন ধরনের লাইন (`isHeadcountFee()`) সরিয়ে, খালি লাইন বাদ দিয়ে, নতুন লাইনগুলো সবার আগে (`Str::uuid()` key); সংখ্যা ও দাম admin বদলাতে পারেন
 - `items` Repeater `->relationship()`, `orderColumn('sort')`, `minItems(1)`; `type` বদলালে `unit = defaultUnit()` (enum instance বা string দুটোই সামলায়)
 - `due_date` `afterOrEqual('issue_date')`
 - `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` Setting থেকে; create ও edit-এর পর View-এ redirect
@@ -149,7 +167,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ## ৪.১০ টেস্ট
 
-`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `Unit/AmountInWordsTest` - লাখ-কোটি।
+`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `Unit/AmountInWordsTest` - লাখ-কোটি।
 
 ## ৪.১১ জানা সমস্যা ও সতর্কতা
 

@@ -55,6 +55,7 @@
 |---|---|
 | `school_id` | cascadeOnDelete |
 | `total_students` | unsigned int |
+| `total_teachers`, `total_staff` | unsigned int **nullable** - স্কুলের active teacher / staff। null = জানা নেই (এই কলাম আসার আগের মাস, বা পুরনো ভার্সনের স্কুল); 0 = কেউ নেই। মাসিক বিলে যায় ([Invoices](04-school-invoices.md#৪৪-মাসিক-ইনভয়েস-তৈরি)) |
 | `report_year`, `report_month` | কোন মাসের |
 | `reported_at` | স্কুল কখন গুনেছে |
 | `source` | `push` / `pull` |
@@ -73,16 +74,19 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 | `isStale()` | `latestReport` নেই বা `reported_at < now - 35 days` |
 | `envValues()` | `CENTRAL_URL`, `CENTRAL_SCHOOL_ID`, `CENTRAL_SECRET` |
 | `SchoolStudentReport::period_label` | `F Y` |
+| `SchoolStudentReport::countsSummary()` | `"450 student(s), 25 teacher(s), 8 staff"` - null teacher / staff বাদ (pull command-এর output) |
 
 ## ৩.৪ রিপোর্ট গ্রহণ (push)
 
-`POST /api/school-reports` (`throttle:60,1`, `VerifySchoolSignature`) → `StoreSchoolReportRequest` (`school_id` string, `total_students` int ≥ 0, `reported_at` date) → `StoreSchoolStudentReportService::handle($school, $total, $reportedAt, Push)`।
+`POST /api/school-reports` (`throttle:60,1`, `VerifySchoolSignature`) → `StoreSchoolReportRequest` (`school_id` string, `total_students` int ≥ 0, `total_teachers` / `total_staff` nullable int ≥ 0, `reported_at` date) → `StoreSchoolStudentReportService::handle($school, $total, $reportedAt, Push, $teachers, $staff)`।
 
 `StoreSchoolStudentReportService`:
 
 - `reported_at` central timezone-এ (`config('app.timezone')`) এনে `startOfSecond()`
-- `updateOrCreate` key `(school_id, report_year, report_month)` - একই মাসে আবার এলে সংখ্যা, `reported_at`, `source` আপডেট
-- Controller: নতুন হলে 201, আপডেট হলে 200; body `{message, total_students}`
+- `updateOrCreate` key `(school_id, report_year, report_month)` - একই মাসে আবার এলে তিনটা সংখ্যা, `reported_at`, `source` আপডেট (পরের রিপোর্টে teacher / staff না থাকলে সেগুলো null হয়ে যায় - সর্বশেষ রিপোর্টই সত্য)
+- Controller: নতুন হলে 201, আপডেট হলে 200; body `{message, total_students, total_teachers, total_staff}`
+
+**পুরনো ভার্সনের স্কুল:** teacher / staff ঐচ্ছিক, তাই যে স্কুলে school-management-এর নতুন কোড এখনো deploy হয়নি তার রিপোর্টও গ্রহণ হয় (null হিসেবে)। কোন প্রজেক্ট আগে deploy হলো তাতে কিছু ভাঙে না।
 
 স্কুলের দিকে মাসিক push হয় ১৫ তারিখে (`SendCentralStudentReport` - school-management প্রজেক্ট)।
 
@@ -92,16 +96,16 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 
 1. `base_url` ফাঁকা → `RuntimeException`
 2. `GET {base_url}/api/central/student-report`, header `X-Timestamp`, `X-Signature = sign(secret, timestamp, school_code)`
-3. উত্তর validate: `school_id` (== school_code), `total_students` int ≥ 0, `reported_at` date; না মিললে `RuntimeException`
-4. `StoreSchoolStudentReportService` দিয়ে `source = pull` সেভ
+3. উত্তর validate: `school_id` (== school_code), `total_students` int ≥ 0, `total_teachers` / `total_staff` nullable int ≥ 0, `reported_at` date; না মিললে `RuntimeException`
+4. `StoreSchoolStudentReportService` দিয়ে `source = pull` সেভ (teacher / staff না এলে null)
 
 ডাকার জায়গা:
 
 | জায়গা | আচরণ |
 |---|---|
-| `PullStudentReportAction` (`pullStudentReport`, "Fetch Now") | `base_url` থাকলে visible; table row (iconButton) ও Edit header |
+| `PullStudentReportAction` (`pullStudentReport`, "Fetch Now") | `base_url` থাকলে visible; table row (iconButton) ও Edit header; সফল notification `"{name}: 450 জন student, 25 জন teacher, 8 জন staff"` (null teacher / staff বাদ) |
 | `ListSchools` header `pullAllStudentReports` ("Fetch All") | confirmation; active + `whereNotNull('base_url')`; ব্যর্থদের নাম `e()` করে `<br>` দিয়ে notification body-তে; কিছু ব্যর্থ হলে warning + persistent |
-| `schools:pull-student-reports` | একই query; প্রতিটার ফল console-এ; ব্যর্থ থাকলে FAILURE |
+| `schools:pull-student-reports` | একই query; প্রতিটার ফল console-এ (`countsSummary()`); ব্যর্থ থাকলে FAILURE |
 
 `describeFailure()` বার্তা: ConnectionException → সংযোগ যায়নি; 401 → `.env` মেলান; অন্য status → "স্কুলের সার্ভার {status} উত্তর দিয়েছে।"; বাকি → exception message।
 
@@ -119,9 +123,9 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 - `afterSave()`: `sms_rate_per_sms` `wasChanged` এবং null নয় এবং `base_url` আছে → `PushSmsRateAction::push()`
 - Footer widget: `MonthlyStudentsChart`
 
-**`SchoolsTable`** - `with('latestReport')`; `report_status` state: Inactive / No report yet / Overdue / Up to date; filters `overdue` (`scopeOverdue`) ও `is_active` ternary; bulk delete।
+**`SchoolsTable`** - `with('latestReport')`; কলাম `latestReport.total_students`, `latestReport.total_teachers` ও `latestReport.total_staff` (শেষ দুটো toggleable, null → `—`); `report_status` state: Inactive / No report yet / Overdue / Up to date; filters `overdue` (`scopeOverdue`) ও `is_active` ternary; bulk delete।
 
-**`ReportsRelationManager`** - read-only (create / edit / delete action নেই), `defaultSort reported_at desc`।
+**`ReportsRelationManager`** - read-only (create / edit / delete action নেই), `defaultSort reported_at desc`; কলাম Students, Teachers, Staff (null → `—`)।
 
 **`MonthlyStudentsChart`** - `ChartWidget` bar; filter = স্কুলের রিপোর্ট থাকা বছর + চলতি বছর (desc), ডিফল্ট সবচেয়ে নতুন; ১২ মাসের data, রিপোর্ট নেই → `null`; রং `#2a78d6`; legend বন্ধ।
 
@@ -133,7 +137,7 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 
 ## ৩.৮ টেস্ট
 
-`SchoolStudentReportTest` (২৩টি) - নতুন স্কুলের code / secret; signed push সেভ; মাসে এক রেকর্ড ও আপডেট; ভিন্ন বছরের একই মাস আলাদা; signature / অন্য স্কুল / inactive / অব্যবহারযোগ্য সংখ্যা বাতিল; signed pull ও ব্যর্থতায় কিছু সেভ না হওয়া; Fetch All-এ inactive ও URL-হীন বাদ; overdue; table; guest বাধা; row Fetch; Fetch All-এর ব্যর্থ তালিকা; create ও env মান; stats; secret regenerate ও পুরনো secret বাতিল; নতুন secret দিয়ে pull; overdue stat লিংক; চার্টের ফাঁকা মাস; edit পেজে চার্ট।
+`SchoolStudentReportTest` (২৮টি) - নতুন স্কুলের code / secret; signed push সেভ; push-এ teacher / staff সেভ ও পুরনো ভার্সনের (teacher / staff ছাড়া) রিপোর্ট গ্রহণ; pull-এ teacher / staff আনা ও পুরনো ভার্সনের উত্তরে null হয়ে যাওয়া; Fetch Now-এর বার্তায় teacher / staff; table-এ Teachers / Staff কলাম; মাসে এক রেকর্ড ও আপডেট; ভিন্ন বছরের একই মাস আলাদা; signature / অন্য স্কুল / inactive / অব্যবহারযোগ্য সংখ্যা বাতিল; signed pull ও ব্যর্থতায় কিছু সেভ না হওয়া; Fetch All-এ inactive ও URL-হীন বাদ; overdue; table; guest বাধা; row Fetch; Fetch All-এর ব্যর্থ তালিকা; create ও env মান; stats; secret regenerate ও পুরনো secret বাতিল; নতুন secret দিয়ে pull; overdue stat লিংক; চার্টের ফাঁকা মাস; edit পেজে চার্ট।
 
 ## ৩.৯ জানা সমস্যা ও সতর্কতা
 

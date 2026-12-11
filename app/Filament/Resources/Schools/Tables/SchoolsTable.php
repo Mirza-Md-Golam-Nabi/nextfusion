@@ -40,6 +40,20 @@ class SchoolsTable
                     ->alignEnd()
                     ->weight('bold'),
 
+                TextColumn::make('latestReport.total_teachers')
+                    ->label('Teachers')
+                    ->numeric()
+                    ->placeholder('—')
+                    ->alignEnd()
+                    ->toggleable(),
+
+                TextColumn::make('latestReport.total_staff')
+                    ->label('Staff')
+                    ->numeric()
+                    ->placeholder('—')
+                    ->alignEnd()
+                    ->toggleable(),
+
                 TextColumn::make('latestReport.reported_at')
                     ->label('Last Report')
                     ->dateTime('d M Y, h:i A')
@@ -73,7 +87,7 @@ class SchoolsTable
             ->recordActions([
                 PullStudentReportAction::make()
                     ->iconButton()
-                    ->tooltip('এখনই স্কুল থেকে student সংখ্যা আনুন'),
+                    ->tooltip('এখনই স্কুল থেকে student, teacher ও staff সংখ্যা আনুন'),
 
                 EditAction::make()
                     ->iconButton(),

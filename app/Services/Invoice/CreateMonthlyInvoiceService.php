@@ -6,14 +6,16 @@ use App\Enums\InvoiceItemType;
 use App\Enums\InvoiceStatus;
 use App\Models\School;
 use App\Models\SchoolInvoice;
+use App\Models\SchoolStudentReport;
 use App\Models\Setting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Builds a draft invoice for one school and one month: the student count the
- * school reported for that month times its per-student rate.
+ * Builds a draft invoice for one school and one month: the student, teacher
+ * and staff counts the school reported for that month, each times its
+ * per-student rate (one rate for every head).
  */
 class CreateMonthlyInvoiceService
 {
@@ -48,7 +50,7 @@ class CreateMonthlyInvoiceService
                 'notes' => Setting::get('invoice_default_notes'),
             ]);
 
-            $invoice->items()->create(self::studentFeeItem($year, $month, $report->total_students, (string) $school->rate_per_student));
+            $invoice->items()->createMany(self::headcountFeeItems($year, $month, $report, (string) $school->rate_per_student));
 
             return $invoice->refresh();
         });
@@ -97,17 +99,56 @@ class CreateMonthlyInvoiceService
     }
 
     /**
-     * @return array{type: InvoiceItemType, description: string, quantity: int, unit: string, unit_price: string, sort: int}
+     * The month's per-head lines: students always, then teachers and staff when
+     * the school reported more than none of them. A school on an older version
+     * sends no teacher/staff count — those lines are left out rather than
+     * holding up the student bill; the admin can add them by hand.
+     *
+     * @return list<array{type: InvoiceItemType, description: string, quantity: ?int, unit: string, unit_price: string, sort: int}>
      */
-    public static function studentFeeItem(int $year, int $month, int $students, string $ratePerStudent): array
+    public static function headcountFeeItems(int $year, int $month, SchoolStudentReport $report, string $ratePerHead): array
+    {
+        return collect(self::reportedHeadcounts($report))
+            ->filter(fn (?int $count, string $type): bool => $type === InvoiceItemType::StudentFee->value || $count > 0)
+            ->map(fn (?int $count, string $type): array => self::headcountFeeItem(InvoiceItemType::from($type), $year, $month, $count, $ratePerHead))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Each per-head line type with the count the report gives for it (null when unknown).
+     *
+     * @return array<string, ?int>
+     */
+    public static function reportedHeadcounts(?SchoolStudentReport $report): array
     {
         return [
-            'type' => InvoiceItemType::StudentFee,
-            'description' => 'School Management Software — monthly service fee ('.self::monthLabel($year, $month).')',
-            'quantity' => $students,
-            'unit' => InvoiceItemType::StudentFee->defaultUnit(),
-            'unit_price' => $ratePerStudent,
-            'sort' => 0,
+            InvoiceItemType::StudentFee->value => $report?->total_students,
+            InvoiceItemType::TeacherFee->value => $report?->total_teachers,
+            InvoiceItemType::StaffFee->value => $report?->total_staff,
+        ];
+    }
+
+    /**
+     * One per-head line — a null count leaves the quantity for the admin to fill.
+     *
+     * @return array{type: InvoiceItemType, description: string, quantity: ?int, unit: string, unit_price: string, sort: int}
+     */
+    public static function headcountFeeItem(InvoiceItemType $type, int $year, int $month, ?int $count, string $ratePerHead): array
+    {
+        $heads = match ($type) {
+            InvoiceItemType::TeacherFee => 'teachers',
+            InvoiceItemType::StaffFee => 'staff',
+            default => 'students',
+        };
+
+        return [
+            'type' => $type,
+            'description' => "School Management Software — monthly service fee for {$heads} (".self::monthLabel($year, $month).')',
+            'quantity' => $count,
+            'unit' => $type->defaultUnit(),
+            'unit_price' => $ratePerHead,
+            'sort' => array_search($type, InvoiceItemType::headcountFees(), true),
         ];
     }
 

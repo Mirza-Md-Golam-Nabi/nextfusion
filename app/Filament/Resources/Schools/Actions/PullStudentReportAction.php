@@ -12,7 +12,7 @@ use Throwable;
 class PullStudentReportAction
 {
     /**
-     * Asks one school for its student count right now — used on the schools
+     * Asks one school for its student, teacher and staff counts right now — used on the schools
      * table rows and on a school's own page.
      */
     public static function make(): Action
@@ -37,8 +37,14 @@ class PullStudentReportAction
                     return;
                 }
 
+                $counts = collect([
+                    "{$report->total_students} জন student",
+                    $report->total_teachers === null ? null : "{$report->total_teachers} জন teacher",
+                    $report->total_staff === null ? null : "{$report->total_staff} জন staff",
+                ])->filter()->implode(', ');
+
                 Notification::make()
-                    ->title("{$record->name}: {$report->total_students} জন student")
+                    ->title("{$record->name}: {$counts}")
                     ->success()
                     ->send();
             });

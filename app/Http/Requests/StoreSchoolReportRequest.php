@@ -23,6 +23,9 @@ class StoreSchoolReportRequest extends FormRequest
         return [
             'school_id' => ['required', 'string'],
             'total_students' => ['required', 'integer', 'min:0'],
+            // Schools on an older version do not send these - stored as unknown (null).
+            'total_teachers' => ['nullable', 'integer', 'min:0'],
+            'total_staff' => ['nullable', 'integer', 'min:0'],
             'reported_at' => ['required', 'date'],
         ];
     }
