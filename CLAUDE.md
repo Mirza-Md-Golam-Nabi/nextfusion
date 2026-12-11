@@ -154,3 +154,29 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
 
 </laravel-boost-guidelines>
+
+<nextfusion-guidelines>
+# NextFusion - Claude Guidelines
+
+## Project Overview
+
+NextFusion দুটো কাজ করে: (১) কোম্পানির পাবলিক ওয়েবসাইট (Inertia + React, কনটেন্ট Filament `/admin` থেকে), (২) স্কুল ম্যানেজমেন্ট সফটওয়্যারের সব installation-এর Central app - HMAC-signed HTTP দিয়ে student count, মাসিক ইনভয়েস, SMS rate / vendor / response code / credit, recharge request ও vendor alert। স্কুলের দিকের কোড আলাদা প্রজেক্টে (`school-management`)।
+
+বিস্তারিত: `docs/documentation/developer/README.md`।
+
+---
+
+## Documentation আপডেট (বাধ্যতামূলক)
+
+`docs/documentation/`-এ দুই ধরনের ডকুমেন্টেশন আছে - `user-guide/` (বাংলায়, NextFusion-এর admin-দের জন্য) এবং `developer/` (কোড, টেবিল, API, service, test-এর রেফারেন্স)। **কোডে আচরণ বদলায় এমন যেকোনো পরিবর্তনের পর, user না বললেও, একই কাজের মধ্যেই সংশ্লিষ্ট ডকুমেন্টেশন আপডেট করো** - কাজ শেষ বলার আগে, এবং commit করলে কোডের সাথে একই commit-এ।
+
+- **কখন আপডেট করবে:** নতুন feature, page, menu, action, field, setting বা resource; ব্যবহারকারী যা দেখে বা করে তার পরিবর্তন (লেবেল, ধাপ, নিয়ম, validation, ইনভয়েসের প্রিন্ট layout, ওয়েবসাইটের পেজ); নতুন / বদলানো টেবিল-কলাম, Service, route, API endpoint (স্কুল ↔ central), command, scheduled job; নতুন test ফাইল (developer doc-এর টেস্ট তালিকায়); কোনো "জানা সমস্যা" ঠিক হলে।
+- **কখন লাগবে না:** শুধু refactor, performance fix, test ঠিক করা বা formatting - যেখানে আচরণ বা নাম বদলায় না।
+- **কোন ফাইল:** feature অনুযায়ী `user-guide/features/NN-*.md` ও `developer/features/NN-*.md` (একই নম্বর): `01-website-content` (Product, Post, Team, Testimonial), `02-contact-messages`, `03-schools` (School, student report push / pull), `04-school-invoices`, `05-sms` (rate, vendor, response code, recharge, alert), `06-settings`, `07-public-website` (Inertia React পেজ, ভাষা)। Login, auth, deploy, env, route, API signature, localization → `developer/00-architecture.md` ও `user-guide/00-getting-started.md`। Navigation, badge, widget, dashboard → `developer/panels.md` ও `user-guide/panels/admin-panel.md`। একটা পরিবর্তন একাধিক ফাইলে থাকলে সবগুলোতেই।
+- **স্কুল ↔ central API বদলালে** school-management প্রজেক্টের `docs/documentation/developer/features/06-sms.md`-এর Central API অংশও মিলিয়ে দেখো (user-কে জানাও যদি সেটা এই কাজের বাইরে থাকে)।
+- **কীভাবে:** আগে `grep` করে বিদ্যমান লেখা খুঁজে বের করো - পুরনো/ভুল লাইন সংশোধন করো, ডুপ্লিকেট নতুন অংশ নয়। ফাইলের বিদ্যমান ধাঁচ মেনে চলো (বাংলা লেখা, সেকশন নম্বর, `**মনে রাখুন:**`, সূচিপত্রে লিংক)। নতুন সেকশন মাঝে ঢোকাতে হলে পুরো নম্বর বদলে না দিয়ে `৩.৬ক`-এর মতো নম্বর দাও। Em dash (—) নয়, সাধারণ হাইফেন (-) ব্যবহার করো।
+- **User guide-এ** শুধু ব্যবহারকারী যা দেখে: মেনু, বাটনের হুবহু লেবেল, ধাপ, নিয়ম, সতর্কবার্তা। কোডের নাম নয়। **Developer doc-এ** class, টেবিল-কলাম, route, config, test-এর নাম।
+- **PDF:** `user-guide/` বদলালে `python docs/documentation/build-user-guide-pdf.py` চালিয়ে `docs/documentation/pdf/admin-guide.pdf` আবার তৈরি করো (লাগে: `pip install markdown pypdf reportlab` ও Edge/Chrome)। চালানো না গেলে user-কে জানাও যে PDF পুরনো রয়ে গেছে।
+- কাজ শেষের reply-তে এক লাইনে জানাও কোন ডক ফাইল আপডেট হয়েছে (অথবা কেন দরকার হয়নি)।
+
+</nextfusion-guidelines>

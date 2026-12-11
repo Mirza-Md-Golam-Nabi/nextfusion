@@ -1,0 +1,161 @@
+# ৪. School Invoices - Developer Reference
+
+ব্যবহারকারী নির্দেশিকা: [../../user-guide/features/04-school-invoices.md](../../user-guide/features/04-school-invoices.md)
+
+## সূচিপত্র
+
+- [৪.১ কোড ফাইল](#৪১-কোড-ফাইল)
+- [৪.২ Database টেবিল](#৪২-database-টেবিল)
+- [৪.৩ টাকার হিসাব (পয়সায়)](#৪৩-টাকার-হিসাব-পয়সায়)
+- [৪.৪ মাসিক ইনভয়েস তৈরি](#৪৪-মাসিক-ইনভয়েস-তৈরি)
+- [৪.৫ ফর্ম (নিজে তৈরি)](#৪৫-ফর্ম-নিজে-তৈরি)
+- [৪.৬ Issue, Payment, Cancel](#৪৬-issue-payment-cancel)
+- [৪.৭ Authorization](#৪৭-authorization)
+- [৪.৮ প্রিন্ট](#৪৮-প্রিন্ট)
+- [৪.৯ Table ও widget](#৪৯-table-ও-widget)
+- [৪.১০ টেস্ট](#৪১০-টেস্ট)
+- [৪.১১ জানা সমস্যা ও সতর্কতা](#৪১১-জানা-সমস্যা-ও-সতর্কতা)
+
+---
+
+## ৪.১ কোড ফাইল
+
+| অংশ | ফাইল |
+|---|---|
+| Resource | `app/Filament/Resources/SchoolInvoices/` - `SchoolInvoiceResource`, `Schemas/{SchoolInvoiceForm, SchoolInvoiceInfolist}`, `Tables/SchoolInvoicesTable`, `Pages/{List, Create, View, Edit}SchoolInvoice`, `RelationManagers/PaymentsRelationManager`, `Widgets/InvoiceStatsOverview` |
+| Actions | `SchoolInvoices/Actions/{GenerateMonthlyInvoicesAction, IssueInvoiceAction, RecordPaymentAction, CancelInvoiceAction, PrintInvoiceAction}` |
+| Services | `app/Services/Invoice/{CreateMonthlyInvoiceService, GenerateMonthlyInvoicesService, InvoiceIssuer, AmountInWords}` |
+| Controller / View | `PrintSchoolInvoiceController`, `resources/views/invoices/school-invoice.blade.php` |
+| Models | `SchoolInvoice`, `SchoolInvoiceItem`, `SchoolInvoicePayment` |
+| Enums | `InvoiceStatus`, `InvoiceItemType`, `PaymentMethod` |
+| Test | `SchoolInvoiceTest`, `Unit/AmountInWordsTest` |
+
+## ৪.২ Database টেবিল
+
+### `school_invoices`
+
+| কলাম | নোট |
+|---|---|
+| `school_id` | **restrictOnDelete** |
+| `invoice_number` | max 30, unique, nullable - draft-এ null |
+| `status` | `draft`, `unpaid`, `partially_paid`, `paid`, `cancelled` |
+| `billing_year`, `billing_month` | nullable - শুধু অন্য বিলের ইনভয়েসে null |
+| `issue_date`, `due_date` | date |
+| `bill_to_name`, `bill_to_contact_person`, `bill_to_phone`, `bill_to_email`, `bill_to_address` | তৈরির সময়ের snapshot |
+| `subtotal`, `discount_amount`, `vat_percent`, `vat_amount`, `total`, `amount_paid` | decimal; `subtotal` / `vat_amount` / `total` / `amount_paid` সবসময় হিসাব করা |
+| `notes` | ছাপা হয় |
+| `issued_at`, `cancelled_at`, `cancellation_reason` | |
+
+Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique নয়)।
+
+`$fillable`-এ `status`, `invoice_number`, totals, `issued_at` **নেই** - এগুলো শুধু model method দিয়ে বদলায়।
+
+### `school_invoice_items`
+
+`school_invoice_id` (cascade), `type` (`InvoiceItemType`), `description`, `quantity` (decimal 10,2), `unit`, `unit_price`, `amount` (= quantity × unit_price, হিসাব করা), `sort`।
+
+### `school_invoice_payments`
+
+`school_invoice_id` (cascade), `paid_on`, `amount`, `method` (`PaymentMethod`), `reference` (max 100), `note`, `received_by` (users, nullOnDelete)।
+
+## ৪.৩ টাকার হিসাব (পয়সায়)
+
+সব হিসাব int পয়সায় - `SchoolInvoice::toPaisa()` (`round(x * 100)`) ও `fromPaisa()` (`number_format(p/100, 2, '.', '')`)।
+
+- `lineAmountPaisa($qty, $unitPrice)` = `round(qty * toPaisa(unitPrice))`
+- `calculateTotals($subtotalPaisa, $discount, $vatPercent)`:
+  - `discount = clamp(toPaisa(discount), 0, subtotal)`
+  - `taxable = subtotal - discount`
+  - `vat = round(taxable * max(0, vat%) / 100)`
+  - `total = taxable + vat`
+
+ফর্মের live preview (`SchoolInvoiceForm::liveTotals()`) ও সেভ একই `calculateTotals()` ব্যবহার করে।
+
+**Model event:**
+
+| Model | Event | কাজ |
+|---|---|---|
+| `SchoolInvoice` | `saving` | `applyTotals()` - DB থেকে items ও payments-এর যোগফল নিয়ে totals; draft / cancelled না হলে status: paid ≥ total → Paid, paid > 0 → PartiallyPaid, নইলে Unpaid |
+| `SchoolInvoiceItem` | `saving` | `amount` হিসাব |
+| `SchoolInvoiceItem` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
+| `SchoolInvoicePayment` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
+
+`recalculate()` DB থেকে **নতুন copy** এনে save করে - পুরনো in-memory model-এ নতুন মান থাকলে dirty না হয়ে save কিছুই লিখত না।
+
+## ৪.৪ মাসিক ইনভয়েস তৈরি
+
+`CreateMonthlyInvoiceService::handle(School, $year, $month)` - `RuntimeException` (বাংলা বার্তা) যখন:
+
+- `rate_per_student` null
+- `hasInvoiceFor()` - সেই মাসের **cancelled নয়** এমন ইনভয়েস আছে
+- `reportFor($year, $month)` null
+
+নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`) + একটা `studentFeeItem()` (type StudentFee, description `School Management Software - monthly service fee (F Y)` (কোডে em dash), qty = student, unit `student`, unit_price = rate)।
+
+`GenerateMonthlyInvoicesService::handle($year, $month)` - সব active স্কুলে লুপ, `['created' => int, 'skipped' => list<string>]`।
+
+`GenerateMonthlyInvoicesAction` - ডিফল্ট আগের মাস (`subMonthNoOverflow`), বছর পরের বছর থেকে ৩ বছর আগে; skipped বার্তা `Str::limit(600)`; skipped থাকলে persistent।
+
+## ৪.৫ ফর্ম (নিজে তৈরি)
+
+`SchoolInvoiceForm`:
+
+- `school_id` live → `billToFor()` দিয়ে bill_to ঘর `$set`, তারপর `syncStudentFeeItem()`
+- `billing_month` / `billing_year` - `requiredWith` একে অপরের; live → `syncStudentFeeItem()`
+- `syncStudentFeeItem()` - স্কুল + মাস + বছর থাকলে: রিপোর্ট না থাকলে warning ও quantity null; rate না থাকলে warning ও unit_price 0; আগের student_fee লাইন সরিয়ে, খালি লাইন বাদ দিয়ে, student fee লাইন সবার আগে (`Str::uuid()` key)
+- `items` Repeater `->relationship()`, `orderColumn('sort')`, `minItems(1)`; `type` বদলালে `unit = defaultUnit()` (enum instance বা string দুটোই সামলায়)
+- `due_date` `afterOrEqual('issue_date')`
+- `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` Setting থেকে; create ও edit-এর পর View-এ redirect
+
+## ৪.৬ Issue, Payment, Cancel
+
+| Method / Action | শর্ত | কাজ |
+|---|---|---|
+| `SchoolInvoice::issue()` / `IssueInvoiceAction` | শুধু draft, কমপক্ষে একটা item (নইলে `LogicException`) | transaction-এ `nextNumber(issue_date)`, status Unpaid, `issued_at` |
+| `RecordPaymentAction` | `acceptsPayments()` (Unpaid / PartiallyPaid) | amount 0.01 থেকে `balanceDue()`; `paid_on` ≤ আজ; method ডিফল্ট bKash; `received_by = auth()->id()`; তারপর `PAYMENTS_CHANGED_EVENT` dispatch |
+| `PaymentsRelationManager` delete | যেকোনো সময় | recalculate, event dispatch |
+| `SchoolInvoice::cancel($reason)` / `CancelInvoiceAction` | draft নয়, আগে cancelled নয়, **কোনো payment নেই** | status Cancelled, `cancelled_at`, reason; নম্বর থাকে; মাস আবার মুক্ত |
+
+`ViewSchoolInvoice` ও `PaymentsRelationManager` দুটোই `#[On('invoice-payments-changed')]` শোনে - একই পেজের summary ও table রিফ্রেশ।
+
+### ইনভয়েস নম্বর
+
+`nextNumber(Carbon $issueDate)`: prefix = Setting `invoice_number_prefix` বা `NF`; series `{prefix}-{year}-`; সেই series-এর সর্বোচ্চ নম্বর `lockForUpdate()` দিয়ে পড়ে +১, ৪ ঘরে pad। Draft-এর display: `DRAFT-{id:04}` (`display_number` accessor)।
+
+## ৪.৭ Authorization
+
+`SchoolInvoiceResource`:
+
+- `getEditAuthorizationResponse()` - draft না হলে `Response::deny('Issued invoices cannot be edited. Cancel it and create a new one.')`
+- `getDeleteAuthorizationResponse()` - draft না হলে deny
+
+ফলে Edit / Delete action issued ইনভয়েসে লুকানো ও URL-এ গেলেও 403।
+
+## ৪.৮ প্রিন্ট
+
+`PrintInvoiceAction::url()` → `Filament::getPanel('admin')->route('school-invoices.print', ...)` (panel auth middleware - guest যেতে পারে না)।
+
+`PrintSchoolInvoiceController` - items ও payments load, `InvoiceIssuer::fromSettings()`, `AmountInWords::taka($invoice->total)`।
+
+- `InvoiceIssuer` - name (`invoice_company_name` → `site_name` → `app.name`), address (`invoice_company_address` → `Setting::translated('address', 'en')`), phone / email (contact), website (`APP_URL` host), BIN, payment instructions, signatory name / title (ডিফল্ট `Authorized Signatory`)। প্রিন্টের সময় পড়া হয়, তাই পুরনো ইনভয়েসেও নতুন তথ্য দেখায়।
+- `AmountInWords::taka()` - পয়সায় রূপান্তর, Crore / Lakh / Thousand / Hundred, `... Taka [and ... Paisa] Only`।
+- Blade: Draft → `DRAFT` watermark; stamp Paid / Cancelled / Overdue; discount / VAT / paid row শুধু > 0; payment history; `window.print()` বাটন।
+
+## ৪.৯ Table ও widget
+
+- `SchoolInvoicesTable` - default sort `issue_date desc, id desc`; `display_number` সার্চ / sort `invoice_number`-এ; `balance_due` state (cancelled → 0); filters status (multiple), school, overdue।
+- `InvoiceStatsOverview` - `selectRaw('COALESCE(SUM(total - amount_paid), 0) as due, COUNT(*) as invoices')` outstanding ও overdue-তে; collected = এই মাসের `paid_on`; drafts count; Overdue ও Drafts stat-এ filter-সহ URL।
+- Badge: `SchoolInvoice::overdue()` (outstanding ও `due_date < today`)।
+
+## ৪.১০ টেস্ট
+
+`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `Unit/AmountInWordsTest` - লাখ-কোটি।
+
+## ৪.১১ জানা সমস্যা ও সতর্কতা
+
+- **নিজে তৈরি (`CreateSchoolInvoice`) একই স্কুল-মাসের duplicate আটকায় না** - শুধু `CreateMonthlyInvoiceService` `hasInvoiceFor()` দেখে। DB-তে unique নেই।
+- Overpayment নেওয়ার উপায় নেই (`maxValue(balanceDue)`), credit / advance-এর ধারণা নেই।
+- SMS recharge Credit করলে কোনো invoice item তৈরি হয় না - আলাদা ব্যবস্থা।
+- Payment যেকোনো অবস্থায় (Paid-ও) মোছা যায়; কোনো audit log নেই।
+- `InvoiceIssuer` প্রিন্টের সময় Setting পড়ে - পুরনো ইনভয়েসের কোম্পানি তথ্য snapshot নয়।
+- স্কুলের রেকর্ডে `restrictOnDelete` - ইনভয়েস থাকলে স্কুল মোছা যায় না ([৩.৯](03-schools.md#৩৯-জানা-সমস্যা-ও-সতর্কতা))।
