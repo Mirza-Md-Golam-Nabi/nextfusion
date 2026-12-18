@@ -113,7 +113,7 @@ it('frees the month again once its invoice is cancelled', function () {
     expect($service->handle($this->school, 2026, 10)->exists)->toBeTrue();
 });
 
-it('adds other bills, applies discount before VAT and caps the discount at the subtotal', function () {
+it('adds other bills, adds VAT on the subtotal, then takes the discount off the subtotal plus VAT', function () {
     $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee(200, 10)->create();
     $invoice->items()->create(['type' => InvoiceItemType::Setup, 'description' => 'Setup fee', 'quantity' => 1, 'unit_price' => 5000]);
 
@@ -121,13 +121,27 @@ it('adds other bills, applies discount before VAT and caps the discount at the s
 
     expect($invoice->refresh())
         ->subtotal->toBe('7000.00')
+        ->vat_amount->toBe('1050.00')
         ->discount_amount->toBe('1000.00')
-        ->vat_amount->toBe('900.00')
-        ->total->toBe('6900.00');
+        ->total->toBe('7050.00')
+        ->and($invoice->subtotalWithVat())->toBe('8050.00');
 
-    $invoice->update(['discount_amount' => 99999, 'vat_percent' => 0]);
+    $invoice->update(['discount_amount' => 99999]);
 
-    expect($invoice->refresh())->discount_amount->toBe('7000.00')->total->toBe('0.00');
+    expect($invoice->refresh())->discount_amount->toBe('8050.00')->total->toBe('0.00');
+});
+
+it('keeps the amounts an issued invoice was sent with when it is saved again', function () {
+    $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee(200, 10)->create(['vat_percent' => 5])->refresh();
+    $invoice->issue();
+
+    SchoolInvoice::query()->whereKey($invoice->id)->update(['vat_amount' => 50, 'total' => 2050]);
+    $invoice->refresh()->payments()->create(['amount' => 2050, 'paid_on' => today(), 'method' => PaymentMethod::Cash]);
+
+    expect($invoice->refresh())
+        ->vat_amount->toBe('50.00')
+        ->total->toBe('2050.00')
+        ->status->toBe(InvoiceStatus::Paid);
 });
 
 it('numbers invoices in sequence only when they are issued', function () {

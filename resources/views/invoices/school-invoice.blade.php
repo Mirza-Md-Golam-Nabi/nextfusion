@@ -6,7 +6,6 @@
     /** @var \App\Services\Invoice\InvoiceIssuer $issuer */
     /** @var string $backUrl */
     $money = fn ($amount): string => number_format((float) $amount, 2);
-    $vatLabel = rtrim(rtrim(number_format((float) $invoice->vat_percent, 2), '0'), '.');
     $balanceDue = $invoice->isCancelled() ? '0.00' : $invoice->balanceDue();
     $stamp = match (true) {
         $invoice->status === InvoiceStatus::Paid => ['label' => 'Paid', 'class' => 'stamp--paid'],
@@ -477,11 +476,14 @@
 
                 <div class="totals">
                     <div class="totals__row"><span>Subtotal</span><span>{{ $money($invoice->subtotal) }}</span></div>
+                    @if ((float) $invoice->vat_percent > 0)
+                        <div class="totals__row"><span>{{ $invoice->vat_label }}</span><span>{{ $money($invoice->vat_amount) }}</span></div>
+                        @if ((float) $invoice->discount_amount > 0)
+                            <div class="totals__row"><span>Subtotal + VAT</span><span>{{ $money($invoice->subtotalWithVat()) }}</span></div>
+                        @endif
+                    @endif
                     @if ((float) $invoice->discount_amount > 0)
                         <div class="totals__row totals__row--discount"><span>Discount</span><span>&minus; {{ $money($invoice->discount_amount) }}</span></div>
-                    @endif
-                    @if ((float) $invoice->vat_percent > 0)
-                        <div class="totals__row"><span>VAT ({{ $vatLabel }}%)</span><span>{{ $money($invoice->vat_amount) }}</span></div>
                     @endif
                     <div class="totals__row totals__row--grand"><span>Total</span><span>BDT {{ $money($invoice->total) }}</span></div>
                     @if ((float) $invoice->amount_paid > 0)

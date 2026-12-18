@@ -31,6 +31,8 @@ class SchoolInvoice extends Model
         'school_id',
         'billing_year',
         'billing_month',
+        'period_start',
+        'period_end',
         'issue_date',
         'due_date',
         'bill_to_name',
@@ -55,6 +57,8 @@ class SchoolInvoice extends Model
             'status' => InvoiceStatus::class,
             'billing_year' => 'integer',
             'billing_month' => 'integer',
+            'period_start' => 'date',
+            'period_end' => 'date',
             'issue_date' => 'date',
             'due_date' => 'date',
             'subtotal' => 'decimal:2',
@@ -124,28 +128,21 @@ class SchoolInvoice extends Model
 
     /**
      * Recomputes subtotal, VAT, total, paid amount and — for issued invoices —
-     * the payment status. Works in paisa so rounding never loses a taka.
+     * the payment status. Works in paisa so rounding never loses a taka. The
+     * amounts are recomputed only while the invoice is a draft (or is being
+     * issued from one): an issued invoice keeps the amounts it was sent with,
+     * even if the arithmetic changes later.
      */
     public function applyTotals(): void
     {
-        $totals = self::calculateTotals(
-            $this->exists ? self::toPaisa($this->items()->sum('amount')) : 0,
-            $this->discount_amount,
-            $this->vat_percent,
-        );
-        $totalPaisa = $totals['total'];
         $paidPaisa = $this->exists ? self::toPaisa($this->payments()->sum('amount')) : 0;
-
-        $this->subtotal = self::fromPaisa($totals['subtotal']);
-        // A new invoice is saved before its items, so its subtotal is still 0:
-        // capping the discount now would wipe it. It is capped once the items
-        // are saved and the invoice is recalculated.
-        if ($this->exists) {
-            $this->discount_amount = self::fromPaisa($totals['discount']);
-        }
-        $this->vat_amount = self::fromPaisa($totals['vat']);
-        $this->total = self::fromPaisa($totalPaisa);
         $this->amount_paid = self::fromPaisa($paidPaisa);
+
+        if ($this->wasDraftBeforeThisSave()) {
+            $this->applyAmounts();
+        }
+
+        $totalPaisa = self::toPaisa($this->total);
 
         if (in_array($this->status, [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true)) {
             return;
@@ -156,6 +153,35 @@ class SchoolInvoice extends Model
             $paidPaisa > 0 => InvoiceStatus::PartiallyPaid,
             default => InvoiceStatus::Unpaid,
         };
+    }
+
+    /**
+     * New, or stored as a draft — the invoice's amounts are not frozen yet.
+     */
+    private function wasDraftBeforeThisSave(): bool
+    {
+        $storedStatus = $this->getOriginal('status');
+
+        return ! $this->exists || $storedStatus === null || $storedStatus === InvoiceStatus::Draft;
+    }
+
+    private function applyAmounts(): void
+    {
+        $totals = self::calculateTotals(
+            $this->exists ? self::toPaisa($this->items()->sum('amount')) : 0,
+            $this->discount_amount,
+            $this->vat_percent,
+        );
+
+        $this->subtotal = self::fromPaisa($totals['subtotal']);
+        // A new invoice is saved before its items, so its subtotal is still 0:
+        // capping the discount now would wipe it. It is capped once the items
+        // are saved and the invoice is recalculated.
+        if ($this->exists) {
+            $this->discount_amount = self::fromPaisa($totals['discount']);
+        }
+        $this->vat_amount = self::fromPaisa($totals['vat']);
+        $this->total = self::fromPaisa($totals['total']);
     }
 
     /**
@@ -170,22 +196,23 @@ class SchoolInvoice extends Model
 
     /**
      * The one place the invoice arithmetic lives — used for saving and for the
-     * live preview in the form. Discount is capped at the subtotal; VAT is on
-     * the amount after discount. All values in paisa.
+     * live preview in the form. VAT is on the subtotal; the discount comes off
+     * the subtotal plus VAT and is capped at it. All values in paisa.
      *
-     * @return array{subtotal: int, discount: int, vat: int, total: int}
+     * @return array{subtotal: int, vat: int, subtotal_with_vat: int, discount: int, total: int}
      */
     public static function calculateTotals(int $subtotalPaisa, string|int|float|null $discount, string|int|float|null $vatPercent): array
     {
-        $discountPaisa = max(0, min(self::toPaisa($discount ?? 0), $subtotalPaisa));
-        $taxablePaisa = $subtotalPaisa - $discountPaisa;
-        $vatPaisa = (int) round($taxablePaisa * max(0, (float) ($vatPercent ?? 0)) / 100);
+        $vatPaisa = (int) round($subtotalPaisa * max(0, (float) ($vatPercent ?? 0)) / 100);
+        $subtotalWithVatPaisa = $subtotalPaisa + $vatPaisa;
+        $discountPaisa = max(0, min(self::toPaisa($discount ?? 0), $subtotalWithVatPaisa));
 
         return [
             'subtotal' => $subtotalPaisa,
-            'discount' => $discountPaisa,
             'vat' => $vatPaisa,
-            'total' => $taxablePaisa + $vatPaisa,
+            'subtotal_with_vat' => $subtotalWithVatPaisa,
+            'discount' => $discountPaisa,
+            'total' => $subtotalWithVatPaisa - $discountPaisa,
         ];
     }
 
@@ -297,11 +324,16 @@ class SchoolInvoice extends Model
     }
 
     /**
-     * The billed month, e.g. "November 2026", or null for an invoice that only
-     * carries other bills.
+     * The billed period: the dates on a custom invoice, e.g. "01 Dec 2026 -
+     * 31 Dec 2026", or the billed month on a school invoice, e.g. "November
+     * 2026". Null when the invoice names no period.
      */
     public function getPeriodLabelAttribute(): ?string
     {
+        if ($this->period_start !== null && $this->period_end !== null) {
+            return $this->period_start->format('d M Y').' - '.$this->period_end->format('d M Y');
+        }
+
         if ($this->billing_year === null || $this->billing_month === null) {
             return null;
         }
@@ -310,8 +342,21 @@ class SchoolInvoice extends Model
     }
 
     /**
-     * "৳ 12,500.00" — how every amount is shown in the panel and on the invoice.
+     * What the VAT row is called, e.g. "VAT (5%)".
      */
+    public function getVatLabelAttribute(): string
+    {
+        return 'VAT ('.rtrim(rtrim(number_format((float) $this->vat_percent, 2, '.', ''), '0'), '.').'%)';
+    }
+
+    /**
+     * Subtotal plus VAT — the amount the discount comes off.
+     */
+    public function subtotalWithVat(): string
+    {
+        return self::fromPaisa(self::toPaisa($this->subtotal) + self::toPaisa($this->vat_amount));
+    }
+
     public static function money(string|int|float|null $amount): string
     {
         return '৳ '.number_format((float) ($amount ?? 0), 2);

@@ -149,7 +149,7 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 
 **ধাপ ৪:** **Items** - [৪.৫](#৪৫-আইটেম-ছাড়-ও-vat-এর-হিসাব) দেখুন।
 
-**ধাপ ৫:** **Notes** (ইনভয়েসের নিচে ছাপা হয়) ও **Summary** (ছাড় ও VAT)।
+**ধাপ ৫:** **Notes** (ইনভয়েসের নিচে ছাপা হয়) ও **Summary** (VAT ও ছাড়)।
 
 **ধাপ ৬:** **Create** চাপুন। ইনভয়েস **Draft** হিসেবে তৈরি হয়ে তার পেজ খোলে।
 
@@ -177,9 +177,10 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 | ঘর | হিসাব |
 |---|---|
 | Subtotal | সব লাইনের Amount-এর যোগফল |
-| Discount (৳) | ছাড় - টাকায়। Subtotal-এর বেশি দিলেও Subtotal পর্যন্তই ধরা হয়। |
-| VAT (%) | ছাড়ের **পরের** অংকের ওপর |
-| Total payable | Subtotal - Discount + VAT |
+| VAT (%) | **Subtotal**-এর ওপর |
+| Subtotal + VAT | Subtotal ও VAT মিলিয়ে |
+| Discount (৳) | ছাড় - টাকায়, **Subtotal + VAT** থেকে বাদ যায়। এর বেশি দিলেও Subtotal + VAT পর্যন্তই ধরা হয়। |
+| Total payable | Subtotal + VAT - Discount |
 
 **উদাহরণ:**
 
@@ -187,13 +188,15 @@ Draft (খসড়া) ──Issue invoice──► Unpaid (বকেয়া)
 ২৫০ student × ৳১০       = ৳২,৫০০
 SMS recharge           = ৳৫০০
 Subtotal               = ৳৩,০০০
+VAT ৫%                 = ৳১৫০
+Subtotal + VAT         = ৳৩,১৫০
 Discount               = ৳২০০
-ছাড়ের পরে               = ৳২,৮০০
-VAT ৫%                 = ৳১৪০
-Total payable          = ৳২,৯৪০
+Total payable          = ৳২,৯৫০
 ```
 
 সংখ্যা বদলানোর সাথে সাথে Summary-তে নতুন হিসাব দেখায় (ঘর থেকে বের হলে)।
+
+**মনে রাখুন:** এই নিয়ম (আগে VAT, তারপর ছাড়) শুধু Draft ইনভয়েসে খাটে। যে ইনভয়েস আগেই Issue হয়ে গেছে, তার টাকা বদলায় না। পরে পেমেন্ট নিলেও না।
 
 ## ৪.৬ Draft ঠিক করা ও Issue করা
 
@@ -291,14 +294,15 @@ Issue করা ইনভয়েসে ভুল থাকলে সেটা 
 | অংশ | কোথা থেকে |
 |---|---|
 | কোম্পানির নাম, ঠিকানা, ফোন, ইমেইল, ওয়েবসাইট, BIN | [Site settings](06-settings.md#৬৫-school-invoices---ইনভয়েসের-তথ্য) |
-| Invoice No., Issue Date, Due Date, Billing Period | ইনভয়েস |
+| Invoice No., Issue Date, Due Date, Billing Period | ইনভয়েস। Billing Period স্কুলের ইনভয়েসে Billing month (যেমন *December 2026*), কাস্টম ইনভয়েসে শুরু ও শেষ তারিখ (যেমন *01 Dec 2026 - 31 Dec 2026*); না দিলে `-` |
 | Billed To | ইনভয়েসের Bill to অংশ |
 | Balance Due | বাকি টাকা (বাতিল হলে লেখা থাকে **Invoice Cancelled**) |
 | আইটেমের টেবিল | Items |
-| Amount in words | মোট টাকা কথায়, লাখ-কোটি হিসাবে (যেমন *Two Thousand Nine Hundred Forty Taka Only*) |
+| Amount in words | মোট টাকা কথায়, লাখ-কোটি হিসাবে (যেমন *Two Thousand Nine Hundred Fifty Taka Only*) |
 | Payment Instructions | Site settings |
 | Notes | ইনভয়েসের Notes |
-| Discount, VAT, Paid | শুধু ০-এর বেশি হলে |
+| Subtotal, VAT, Subtotal + VAT, Discount, Total | এই ক্রমে। VAT ও Discount শুধু ০-এর বেশি হলে, Subtotal + VAT শুধু দুটোই থাকলে |
+| Paid | শুধু ০-এর বেশি হলে |
 | Payment History | পেমেন্ট থাকলে |
 | স্বাক্ষরকারীর নাম ও পদবি | Site settings |
 
@@ -351,7 +355,7 @@ School Invoices-এর সাথে পার্থক্য:
 | বিষয় | School Invoices | Custom Invoices |
 |---|---|---|
 | কার নামে | একটা স্কুল (বাছাই করতে হয়) | যেকোনো ক্লায়েন্ট - নাম নিজে লিখুন |
-| Billing month | আছে | নেই |
+| Billing month | আছে | নেই - তার বদলে Billing period (শুরু ও শেষ তারিখ) |
 | Student / Teacher / Staff fee | নিজে থেকে বসে | নেই |
 | Generate monthly invoices | আছে | নেই |
 | Issue, Record payment, Cancel, Print / PDF, নম্বর | একই নিয়ম | একই নিয়ম |
@@ -362,7 +366,25 @@ School Invoices-এর সাথে পার্থক্য:
 
 **ধাপ ১:** **Custom Invoices** খুলে **New custom invoice** চাপুন।
 
-**ধাপ ২:** **Invoice** অংশে **Issue date** ও **Due date** দিন (ডিফল্ট আজ ও আজ + Payment due in (days))।
+**ধাপ ২:** **Invoice** অংশে **Issue date** ও **Due date** দিন (ডিফল্ট আজ ও আজ + Payment due in (days))। কোন সময়ের বিল সেটা দেখাতে **Billing period from** ও **Billing period to** দিন:
+
+| ঘর | বিবরণ |
+|---|---|
+| Issue date | ইনভয়েস কবে দেওয়া হচ্ছে |
+| Due date | কবের মধ্যে টাকা দিতে হবে (Issue date-এর আগে হতে পারে না) |
+| Billing period from | যে সময়ের বিল, তার প্রথম দিন |
+| Billing period to | যে সময়ের বিল, তার শেষ দিন (from-এর আগে হতে পারে না) |
+
+**উদাহরণ - সার্ভারের মাসিক বিল:** ডিসেম্বর মাসের সার্ভার ভাড়ার বিল জানুয়ারির ১ তারিখে দিলে:
+
+```
+Issue date          = 01 Jan 2027
+Due date            = 10 Jan 2027
+Billing period from = 01 Dec 2026
+Billing period to   = 31 Dec 2026
+```
+
+প্রিন্ট করা ইনভয়েসে **Billing Period: 01 Dec 2026 - 31 Dec 2026** ছাপা হয়। বাৎসরিক বিলে (যেমন Domain) এক বছরের শুরু ও শেষ দিন দিন। Billing period ঐচ্ছিক - এককালীন কাজের বিলে দুটোই খালি রাখুন। একটা দিলে অন্যটাও দিতে হয়।
 
 **ধাপ ৩:** **Bill to** অংশ:
 
@@ -374,11 +396,11 @@ School Invoices-এর সাথে পার্থক্য:
 
 **ধাপ ৪:** **Items** - প্রতিটা লাইনে **Type**, **Description**, **Quantity**, **Unit** (যেমন pcs, মাস, ঘণ্টা), **Unit price (৳)** দিন। আরও লাইন **Add item** দিয়ে। Type-এ Setup / Installation, SMS recharge, Hosting / Domain, Service / Customization ও Other আছে - যেটা মেলে না সেখানে **Other** দিন, আসল বিবরণ Description-এ লিখুন।
 
-**ধাপ ৫:** **Notes**, **Discount (৳)** ও **VAT (%)** - হিসাব [৪.৫](#৪৫-আইটেম-ছাড়-ও-vat-এর-হিসাব)-এর মতোই।
+**ধাপ ৫:** **Notes**, **VAT (%)** ও **Discount (৳)** - আগে Subtotal-এ VAT যোগ হয়, তারপর ছাড় বাদ যায়। হিসাব [৪.৫](#৪৫-আইটেম-ছাড়-ও-vat-এর-হিসাব)-এর মতোই।
 
 **ধাপ ৬:** **Create** চাপুন। ইনভয়েস **Draft** হিসেবে তৈরি হয়ে তার পেজ খোলে।
 
-এরপর Issue করা, পেমেন্ট নেওয়া, বাতিল ও প্রিন্ট - সব [৪.৬](#৪৬-draft-ঠিক-করা-ও-issue-করা) থেকে [৪.১০](#৪১০-প্রিন্ট-ও-pdf)-এর মতো। তালিকায় **School** কলামের জায়গায় **Client**, আর **Month** কলাম ও **School** filter নেই। প্রিন্ট করা ইনভয়েসে **Billing Period**-এ `-` দেখায়।
+এরপর Issue করা, পেমেন্ট নেওয়া, বাতিল ও প্রিন্ট - সব [৪.৬](#৪৬-draft-ঠিক-করা-ও-issue-করা) থেকে [৪.১০](#৪১০-প্রিন্ট-ও-pdf)-এর মতো। তালিকায় **School** কলামের জায়গায় **Client**, আর **Month** কলাম ও **School** filter নেই। ইনভয়েসের পেজে ও প্রিন্টে **Billing Period**-এ দেওয়া তারিখ দুটো দেখায়, না দিলে `-`।
 
 **মনে রাখুন:**
 

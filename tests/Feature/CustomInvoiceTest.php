@@ -37,7 +37,7 @@ function addCustomLine(SchoolInvoice $invoice, string $description = 'Website de
     return $invoice->refresh();
 }
 
-it('creates a draft for any client with no school and no billing month', function () {
+it('creates a draft for any client with a billing period instead of a school and billing month', function () {
     Setting::setMany(['invoice_vat_percent' => '5']);
 
     $component = Livewire::test(CreateCustomInvoice::class)
@@ -46,6 +46,8 @@ it('creates a draft for any client with no school and no billing month', functio
             'bill_to_name' => 'Rahman Traders',
             'bill_to_contact_person' => 'Mr. Rahman',
             'bill_to_phone' => '01711000000',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
             'discount_amount' => 1000,
             'vat_percent' => 0,
         ]);
@@ -67,6 +69,7 @@ it('creates a draft for any client with no school and no billing month', functio
     expect($invoice->isCustom())->toBeTrue()
         ->and($invoice->status)->toBe(InvoiceStatus::Draft)
         ->and($invoice->billing_month)->toBeNull()
+        ->and($invoice->period_label)->toBe('01 Dec 2026 - 31 Dec 2026')
         ->and($invoice->bill_to_name)->toBe('Rahman Traders')
         ->and($invoice->total)->toBe('9000.00')
         ->and($invoice->items()->sole()->description)->toBe('Website design');
@@ -81,6 +84,29 @@ it('needs a client name and at least one line', function () {
         ->assertHasFormErrors(['bill_to_name' => 'required', 'items']);
 
     expect(SchoolInvoice::count())->toBe(0);
+});
+
+it('needs both ends of the billing period, the end not before the start', function () {
+    Livewire::test(CreateCustomInvoice::class)
+        ->fillForm(['bill_to_name' => 'Rahman Traders', 'period_start' => '2026-12-01', 'period_end' => null])
+        ->call('create')
+        ->assertHasFormErrors(['period_end' => 'required_with']);
+
+    Livewire::test(CreateCustomInvoice::class)
+        ->fillForm(['bill_to_name' => 'Rahman Traders', 'period_start' => '2026-12-31', 'period_end' => '2026-12-01'])
+        ->call('create')
+        ->assertHasFormErrors(['period_end' => 'after_or_equal']);
+});
+
+it('prints VAT, then subtotal plus VAT, then the discount', function () {
+    $invoice = addCustomLine(SchoolInvoice::factory()->custom()->create(['vat_percent' => 5]), unitPrice: 100);
+    $invoice->update(['discount_amount' => 20]);
+
+    expect($invoice->refresh()->total)->toBe('85.00');
+
+    $this->get(Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]))
+        ->assertOk()
+        ->assertSeeInOrder(['Subtotal', '100.00', 'VAT (5%)', '5.00', 'Subtotal + VAT', '105.00', 'Discount', '20.00', 'Total', '85.00']);
 });
 
 it('does not offer the per-head school fees as a line type', function () {
@@ -143,12 +169,17 @@ it('takes payments and cancels like a school invoice', function () {
 });
 
 it('prints for the client and links back to the custom invoice', function () {
-    $invoice = addCustomLine(SchoolInvoice::factory()->custom()->create(['bill_to_name' => 'Rahman Traders']), unitPrice: 3000);
+    $invoice = addCustomLine(SchoolInvoice::factory()->custom()->create([
+        'bill_to_name' => 'Rahman Traders',
+        'period_start' => '2026-12-01',
+        'period_end' => '2026-12-31',
+    ]), unitPrice: 3000);
 
     $this->get(Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]))
         ->assertOk()
         ->assertSee('Rahman Traders')
         ->assertSee('Website design')
         ->assertSee('Three Thousand Taka Only')
+        ->assertSee('01 Dec 2026 - 31 Dec 2026')
         ->assertSee(CustomInvoiceResource::getUrl('view', ['record' => $invoice]), escape: false);
 });

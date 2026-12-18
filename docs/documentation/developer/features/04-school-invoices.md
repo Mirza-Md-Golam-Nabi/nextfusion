@@ -42,6 +42,7 @@
 | `invoice_number` | max 30, unique, nullable - draft-এ null |
 | `status` | `draft`, `unpaid`, `partially_paid`, `paid`, `cancelled` |
 | `billing_year`, `billing_month` | nullable - শুধু অন্য বিলের ইনভয়েসে null |
+| `period_start`, `period_end` | date, nullable - কাস্টম ইনভয়েসের billing period (migration `2026_12_18_193014_add_billing_period_dates_to_school_invoices_table`) |
 | `issue_date`, `due_date` | date |
 | `bill_to_name`, `bill_to_contact_person`, `bill_to_phone`, `bill_to_email`, `bill_to_address` | তৈরির সময়ের snapshot |
 | `subtotal`, `discount_amount`, `vat_percent`, `vat_amount`, `total`, `amount_paid` | decimal; `subtotal` / `vat_amount` / `total` / `amount_paid` সবসময় হিসাব করা |
@@ -66,10 +67,13 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 - `lineAmountPaisa($qty, $unitPrice)` = `round(qty * toPaisa(unitPrice))`
 - `calculateTotals($subtotalPaisa, $discount, $vatPercent)`:
-  - `discount = clamp(toPaisa(discount), 0, subtotal)`
-  - `taxable = subtotal - discount`
-  - `vat = round(taxable * max(0, vat%) / 100)`
-  - `total = taxable + vat`
+  - `vat = round(subtotal * max(0, vat%) / 100)`
+  - `subtotal_with_vat = subtotal + vat`
+  - `discount = clamp(toPaisa(discount), 0, subtotal_with_vat)`
+  - `total = subtotal_with_vat - discount`
+  - ফেরত: `subtotal`, `vat`, `subtotal_with_vat`, `discount`, `total`
+- `subtotalWithVat()` - সেভ করা `subtotal + vat_amount` (infolist ও প্রিন্টে); `vat_label` accessor - `VAT (5%)`
+- `period_label` accessor - `period_start` ও `period_end` থাকলে `d M Y - d M Y`, নইলে `billing_month`/`billing_year` থেকে `F Y`, নইলে null
 
 ফর্মের live preview (`SchoolInvoiceForm::liveTotals()`) ও সেভ একই `calculateTotals()` ব্যবহার করে।
 
@@ -77,7 +81,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 | Model | Event | কাজ |
 |---|---|---|
-| `SchoolInvoice` | `saving` | `applyTotals()` - DB থেকে items ও payments-এর যোগফল নিয়ে totals; draft / cancelled না হলে status: paid ≥ total → Paid, paid > 0 → PartiallyPaid, নইলে Unpaid। নতুন (`! exists`) ইনভয়েসে `discount_amount` cap করা হয় না - তখনও items সেভ হয়নি (subtotal 0), cap করলে ফর্মের ছাড় মুছে যেত; items সেভ হলে `recalculate()`-এ cap হয় |
+| `SchoolInvoice` | `saving` | `applyTotals()` - DB থেকে payments-এর যোগফল নিয়ে `amount_paid`; amounts (`applyAmounts()` - items-এর যোগফল থেকে subtotal / discount / VAT / total) শুধু নতুন বা DB-তে draft থাকা ইনভয়েসে (`wasDraftBeforeThisSave()`, issue-এর save-ও এর মধ্যে) - issued / cancelled ইনভয়েসের amounts আর বদলায় না, তাই হিসাবের নিয়ম বদলালেও পাঠানো ইনভয়েস একই থাকে; draft / cancelled না হলে status: paid ≥ total → Paid, paid > 0 → PartiallyPaid, নইলে Unpaid। নতুন (`! exists`) ইনভয়েসে `discount_amount` cap করা হয় না - তখনও items সেভ হয়নি (subtotal 0), cap করলে ফর্মের ছাড় মুছে যেত; items সেভ হলে `recalculate()`-এ cap হয় |
 | `SchoolInvoiceItem` | `saving` | `amount` হিসাব |
 | `SchoolInvoiceItem` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
 | `SchoolInvoicePayment` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
@@ -125,6 +129,8 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
   - আগের তিন ধরনের লাইন (`isHeadcountFee()`) সরিয়ে, খালি লাইন বাদ দিয়ে, নতুন লাইনগুলো সবার আগে (`Str::uuid()` key); সংখ্যা ও দাম admin বদলাতে পারেন
 - `items` Repeater `->relationship()`, `orderColumn('sort')`, `minItems(1)`; `type` বদলালে `unit = defaultUnit()` (enum instance বা string দুটোই সামলায়)
 - `due_date` `afterOrEqual('issue_date')`
+- `billingPeriodFields()` (শুধু `CustomInvoiceForm`) - `period_start` / `period_end`, `requiredWith` একে অপরের, `period_end` `afterOrEqual('period_start')`
+- Summary-তে ঘরের ক্রম: `vat_percent`, `discount_amount`; preview Subtotal, VAT, Subtotal + VAT, Discount, Total payable
 - `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` Setting থেকে; create ও edit-এর পর View-এ redirect
 
 ## ৪.৬ Issue, Payment, Cancel
@@ -159,7 +165,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 - `InvoiceIssuer` - name (`invoice_company_name` → `site_name` → `app.name`), address (`invoice_company_address` → `Setting::translated('address', 'en')`), phone / email (contact), website (`APP_URL` host), BIN, payment instructions, signatory name / title (ডিফল্ট `Authorized Signatory`)। প্রিন্টের সময় পড়া হয়, তাই পুরনো ইনভয়েসেও নতুন তথ্য দেখায়।
 - `AmountInWords::taka()` - পয়সায় রূপান্তর, Crore / Lakh / Thousand / Hundred, `... Taka [and ... Paisa] Only`।
-- Blade: Draft → `DRAFT` watermark; stamp Paid / Cancelled / Overdue; discount / VAT / paid row শুধু > 0; payment history; `window.print()` বাটন।
+- Blade: Draft → `DRAFT` watermark; stamp Paid / Cancelled / Overdue; totals-এর ক্রম Subtotal → VAT → Subtotal + VAT (VAT ও discount দুটোই > 0 হলে) → Discount → Total; discount / VAT / paid row শুধু > 0; payment history; `window.print()` বাটন।
 
 ## ৪.৯ Table ও widget
 
@@ -169,7 +175,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ## ৪.১০ টেস্ট
 
-`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `CustomInvoiceTest` - স্কুল ও মাস ছাড়া draft (discount-সহ), client name ও item বাধ্যতামূলক, মাথাপিছু type নেই, দুই তালিকা আলাদা ও অন্য resource-এর URL-এ 404, একই নম্বর ধারা, issue-এর পর edit 403, payment ও cancel, প্রিন্টে client ও Back লিংক। `Unit/AmountInWordsTest` - লাখ-কোটি।
+`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, subtotal-এ VAT তারপর subtotal + VAT থেকে discount, discount cap; issued ইনভয়েস আবার সেভ (payment) হলে amounts বদলায় না; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `CustomInvoiceTest` - স্কুল ও মাস ছাড়া billing period-সহ draft (discount-সহ), period-এর দুই তারিখ বাধ্যতামূলক ও শেষ ≥ শুরু, প্রিন্টে Subtotal → VAT → Subtotal + VAT → Discount → Total ক্রম, client name ও item বাধ্যতামূলক, মাথাপিছু type নেই, দুই তালিকা আলাদা ও অন্য resource-এর URL-এ 404, একই নম্বর ধারা, issue-এর পর edit 403, payment ও cancel, প্রিন্টে client, billing period ও Back লিংক। `Unit/AmountInWordsTest` - লাখ-কোটি।
 
 ## ৪.১১ জানা সমস্যা ও সতর্কতা
 
@@ -190,10 +196,10 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 | `SchoolInvoice::isCustom()` | `school_id === null` |
 | `SchoolInvoiceResource::getEloquentQuery()` | `forSchools()` - কাস্টম ইনভয়েসের view / edit URL এখানে 404 |
 | `CustomInvoiceResource` | `SchoolInvoiceResource`-কে extend করে - infolist, `PaymentsRelationManager`, edit / delete authorization, badge উত্তরাধিকার; `getEloquentQuery()` = `SchoolInvoice::query()->custom()`; slug `custom-invoices`, label Custom Invoices, sort 4, icon `OutlinedDocumentText` |
-| `CustomInvoiceForm` | `SchoolInvoiceForm`-এর public helper দিয়ে: `dateFields()`, `billToSection()` (label Client name), `itemsSection()` (type options `InvoiceItemType::otherBillOptions()` - মাথাপিছু তিনটা বাদ), `notesAndSummary()`। `school_id` ফর্মে নেই, তাই null সেভ হয় |
+| `CustomInvoiceForm` | `SchoolInvoiceForm`-এর public helper দিয়ে: `dateFields()`, `billingPeriodFields()`, `billToSection()` (label Client name), `itemsSection()` (type options `InvoiceItemType::otherBillOptions()` - মাথাপিছু তিনটা বাদ), `notesAndSummary()`। `school_id` ফর্মে নেই, তাই null সেভ হয় |
 | Pages | `CreateCustomInvoice` / `ViewCustomInvoice` / `EditCustomInvoice` স্কুলের page-গুলো extend করে শুধু `$resource` বদলায় (Setting-এর VAT ও notes, header actions একই); `ListCustomInvoices`-এ Generate monthly নেই |
 | `CustomInvoiceStatsOverview` | `InvoiceStatsOverview`-এর `invoices()` = `custom()`, `resource()` = `CustomInvoiceResource` |
-| `SchoolInvoiceInfolist` | `isCustom()` হলে label Client, Billing month লুকানো |
+| `SchoolInvoiceInfolist` | `isCustom()` হলে label Client, `period_label`-এর label Billing period (স্কুলে Billing month); Summary-তে Subtotal, VAT, Subtotal + VAT, Discount, Total payable |
 | `CancelInvoiceAction` | কাস্টম ইনভয়েসে modal বার্তায় "এই মাসের" অংশ নেই |
 | প্রিন্ট | একই route `school-invoices.print`; `PrintSchoolInvoiceController` `backUrl` পাঠায় - `isCustom()` অনুযায়ী `CustomInvoiceResource` বা `SchoolInvoiceResource`-এর view |
 | Factory | `SchoolInvoiceFactory::custom()` - `school_id`, `billing_year`, `billing_month` null; `issued()` state item ছাড়া ব্যর্থ হয়, তাই টেস্টে আগে item যোগ করে `issue()` |

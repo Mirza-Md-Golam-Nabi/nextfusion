@@ -8,8 +8,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 /**
- * An invoice to any client: who it is for, the dates, any lines, discount and
- * VAT. No school, no billing month and no per-head fees.
+ * An invoice to any client: who it is for, the dates and billing period, any
+ * lines, VAT and discount. No school, no billing month and no per-head fees.
  */
 class CustomInvoiceForm
 {
@@ -20,7 +20,10 @@ class CustomInvoiceForm
                 Section::make('Invoice')
                     ->columnSpanFull()
                     ->columns(['default' => 1, 'sm' => 2])
-                    ->schema(SchoolInvoiceForm::dateFields()),
+                    ->schema([
+                        ...SchoolInvoiceForm::dateFields(),
+                        ...SchoolInvoiceForm::billingPeriodFields(),
+                    ]),
 
                 SchoolInvoiceForm::billToSection(
                     description: 'যার নামে বিল হবে - ব্যক্তি, প্রতিষ্ঠান বা কোম্পানি। এই তথ্যই ইনভয়েসে ছাপা হবে।',

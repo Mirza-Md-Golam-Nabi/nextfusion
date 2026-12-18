@@ -39,9 +39,8 @@ class SchoolInvoiceInfolist
                         TextEntry::make('status')
                             ->badge(),
                         TextEntry::make('period_label')
-                            ->label('Billing month')
-                            ->placeholder('—')
-                            ->hidden(fn (SchoolInvoice $record): bool => $record->isCustom()),
+                            ->label(fn (SchoolInvoice $record): string => $record->isCustom() ? 'Billing period' : 'Billing month')
+                            ->placeholder('—'),
                         TextEntry::make('issue_date')
                             ->label('Issue date')
                             ->date('d M Y'),
@@ -122,9 +121,11 @@ class SchoolInvoiceInfolist
                             ->columns(2)
                             ->schema([
                                 self::amountEntry('subtotal', 'Subtotal'),
-                                self::amountEntry('discount_amount', 'Discount'),
                                 self::amountEntry('vat_amount', 'VAT')
-                                    ->label(fn (SchoolInvoice $record): string => 'VAT ('.rtrim(rtrim((string) $record->vat_percent, '0'), '.').'%)'),
+                                    ->label(fn (SchoolInvoice $record): string => $record->vat_label),
+                                self::amountEntry('subtotal_with_vat', 'Subtotal + VAT')
+                                    ->state(fn (SchoolInvoice $record): string => $record->subtotalWithVat()),
+                                self::amountEntry('discount_amount', 'Discount'),
                                 self::amountEntry('total', 'Total payable')
                                     ->size(TextSize::Large)
                                     ->color('primary'),

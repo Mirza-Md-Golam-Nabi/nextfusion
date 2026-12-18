@@ -113,6 +113,32 @@ class SchoolInvoiceForm
     }
 
     /**
+     * The span a custom invoice bills for — e.g. one month of a server or one
+     * year of a domain. Optional; printed as the invoice's billing period.
+     *
+     * @return array<int, DatePicker>
+     */
+    public static function billingPeriodFields(): array
+    {
+        return [
+            DatePicker::make('period_start')
+                ->label('Billing period from')
+                ->helperText('কোন সময়ের বিল - যেমন সার্ভারের মাসিক বিলে মাসের প্রথম দিন। না লাগলে খালি রাখুন।')
+                ->requiredWith('period_end')
+                ->native(false)
+                ->displayFormat('d M Y'),
+
+            DatePicker::make('period_end')
+                ->label('Billing period to')
+                ->helperText('মাসিক বিলে মাসের শেষ দিন, বাৎসরিক বিলে বছরের শেষ দিন।')
+                ->requiredWith('period_start')
+                ->afterOrEqual('period_start')
+                ->native(false)
+                ->displayFormat('d M Y'),
+        ];
+    }
+
+    /**
      * Who the invoice is addressed to — kept on the invoice itself, so later
      * changes elsewhere never alter a sent invoice.
      */
@@ -217,7 +243,7 @@ class SchoolInvoiceForm
     }
 
     /**
-     * Notes printed under the invoice, and the live discount / VAT / total.
+     * Notes printed under the invoice, and the live VAT / discount / total.
      */
     public static function notesAndSummary(): Grid
     {
@@ -235,24 +261,27 @@ class SchoolInvoiceForm
                 Section::make('Summary')
                     ->columns(2)
                     ->schema([
-                        TextInput::make('discount_amount')
-                            ->label('Discount (৳)')
-                            ->numeric()
-                            ->minValue(0)
-                            ->default(0)
-                            ->live(onBlur: true),
-
                         TextInput::make('vat_percent')
                             ->label('VAT (%)')
+                            ->helperText('Subtotal-এর উপর বসবে।')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(100)
                             ->default(0)
                             ->live(onBlur: true),
 
+                        TextInput::make('discount_amount')
+                            ->label('Discount (৳)')
+                            ->helperText('Subtotal + VAT থেকে বাদ যাবে।')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->live(onBlur: true),
+
                         self::summaryEntry('summary_subtotal', 'Subtotal', 'subtotal'),
-                        self::summaryEntry('summary_discount', 'Discount', 'discount'),
                         self::summaryEntry('summary_vat', 'VAT', 'vat'),
+                        self::summaryEntry('summary_subtotal_with_vat', 'Subtotal + VAT', 'subtotal_with_vat'),
+                        self::summaryEntry('summary_discount', 'Discount', 'discount'),
                         self::summaryEntry('summary_total', 'Total payable', 'total')
                             ->size(TextSize::Large)
                             ->color('primary'),
@@ -271,7 +300,7 @@ class SchoolInvoiceForm
     /**
      * The same arithmetic the model saves with, run on the unsaved form state.
      *
-     * @return array{subtotal: int, discount: int, vat: int, total: int}
+     * @return array{subtotal: int, vat: int, subtotal_with_vat: int, discount: int, total: int}
      */
     private static function liveTotals(Get $get): array
     {
