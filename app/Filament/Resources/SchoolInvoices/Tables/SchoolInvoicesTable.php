@@ -15,7 +15,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SchoolInvoicesTable
 {
-    public static function configure(Table $table): Table
+    /**
+     * Also lists custom invoices: with $forSchools false the School column
+     * reads Client, and the Month column and School filter are left out.
+     */
+    public static function configure(Table $table, bool $forSchools = true): Table
     {
         return $table
             ->defaultSort(fn (Builder $query): Builder => $query->orderByDesc('issue_date')->orderByDesc('id'))
@@ -29,7 +33,7 @@ class SchoolInvoicesTable
                     ->color(fn (SchoolInvoice $record): ?string => $record->invoice_number === null ? 'gray' : null),
 
                 TextColumn::make('bill_to_name')
-                    ->label('School')
+                    ->label($forSchools ? 'School' : 'Client')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
@@ -37,7 +41,8 @@ class SchoolInvoicesTable
                 TextColumn::make('period_label')
                     ->label('Month')
                     ->placeholder('—')
-                    ->sortable(['billing_year', 'billing_month']),
+                    ->sortable(['billing_year', 'billing_month'])
+                    ->visible($forSchools),
 
                 TextColumn::make('issue_date')
                     ->date('d M Y')
@@ -74,7 +79,8 @@ class SchoolInvoicesTable
                 SelectFilter::make('school')
                     ->relationship('school', 'name')
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->visible($forSchools),
 
                 Filter::make('overdue')
                     ->label('Overdue only')

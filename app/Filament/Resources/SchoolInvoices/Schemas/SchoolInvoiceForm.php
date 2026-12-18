@@ -70,147 +70,192 @@ class SchoolInvoiceForm
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
 
-                        DatePicker::make('issue_date')
-                            ->label('Issue date')
-                            ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['issue_date'])
-                            ->required()
-                            ->native(false)
-                            ->displayFormat('d M Y'),
-
-                        DatePicker::make('due_date')
-                            ->label('Due date')
-                            ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['due_date'])
-                            ->required()
-                            ->afterOrEqual('issue_date')
-                            ->native(false)
-                            ->displayFormat('d M Y'),
+                        ...self::dateFields(),
                     ]),
 
-                Section::make('Bill to')
-                    ->description('স্কুল বাছাই করলে স্কুলের বিলিং তথ্য থেকে বসে যায়। এখানে বদলালে শুধু এই ইনভয়েসে বদলাবে।')
-                    ->columnSpanFull()
-                    ->collapsible()
-                    ->columns(['default' => 1, 'md' => 2])
-                    ->schema([
-                        TextInput::make('bill_to_name')
-                            ->label('School name')
-                            ->required()
-                            ->maxLength(255),
-                        TextInput::make('bill_to_contact_person')
-                            ->label('Attention (contact person)')
-                            ->maxLength(255),
-                        TextInput::make('bill_to_phone')
-                            ->label('Phone')
-                            ->tel()
-                            ->maxLength(30),
-                        TextInput::make('bill_to_email')
-                            ->label('Email')
-                            ->email()
-                            ->maxLength(255),
-                        Textarea::make('bill_to_address')
-                            ->label('Address')
-                            ->rows(2)
-                            ->columnSpanFull(),
-                    ]),
+                self::billToSection(
+                    description: 'স্কুল বাছাই করলে স্কুলের বিলিং তথ্য থেকে বসে যায়। এখানে বদলালে শুধু এই ইনভয়েসে বদলাবে।',
+                    nameLabel: 'School name',
+                ),
 
-                Section::make('Items')
-                    ->description('মাসের student, teacher ও staff ফি নিজে থেকে আসে - দরকার হলে সংখ্যা বা দাম বদলান। অন্য যেকোনো বিল (setup, SMS, hosting…) "Add item" দিয়ে যোগ করুন।')
-                    ->columnSpanFull()
+                self::itemsSection(
+                    description: 'মাসের student, teacher ও staff ফি নিজে থেকে আসে - দরকার হলে সংখ্যা বা দাম বদলান। অন্য যেকোনো বিল (setup, SMS, hosting…) "Add item" দিয়ে যোগ করুন।',
+                    typeOptions: InvoiceItemType::class,
+                ),
+
+                self::notesAndSummary(),
+            ]);
+    }
+
+    /**
+     * Issue and due date, defaulting to today and the usual payment window.
+     *
+     * @return array<int, DatePicker>
+     */
+    public static function dateFields(): array
+    {
+        return [
+            DatePicker::make('issue_date')
+                ->label('Issue date')
+                ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['issue_date'])
+                ->required()
+                ->native(false)
+                ->displayFormat('d M Y'),
+
+            DatePicker::make('due_date')
+                ->label('Due date')
+                ->default(fn (): string => CreateMonthlyInvoiceService::defaultDates()['due_date'])
+                ->required()
+                ->afterOrEqual('issue_date')
+                ->native(false)
+                ->displayFormat('d M Y'),
+        ];
+    }
+
+    /**
+     * Who the invoice is addressed to — kept on the invoice itself, so later
+     * changes elsewhere never alter a sent invoice.
+     */
+    public static function billToSection(string $description, string $nameLabel): Section
+    {
+        return Section::make('Bill to')
+            ->description($description)
+            ->columnSpanFull()
+            ->collapsible()
+            ->columns(['default' => 1, 'md' => 2])
+            ->schema([
+                TextInput::make('bill_to_name')
+                    ->label($nameLabel)
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('bill_to_contact_person')
+                    ->label('Attention (contact person)')
+                    ->maxLength(255),
+                TextInput::make('bill_to_phone')
+                    ->label('Phone')
+                    ->tel()
+                    ->maxLength(30),
+                TextInput::make('bill_to_email')
+                    ->label('Email')
+                    ->email()
+                    ->maxLength(255),
+                Textarea::make('bill_to_address')
+                    ->label('Address')
+                    ->rows(2)
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    /**
+     * The invoice lines: type, description, quantity × unit price.
+     *
+     * @param  class-string<InvoiceItemType>|array<string, string>  $typeOptions
+     */
+    public static function itemsSection(string $description, string|array $typeOptions, string $unitPlaceholder = 'যেমন: student, মাস'): Section
+    {
+        return Section::make('Items')
+            ->description($description)
+            ->columnSpanFull()
+            ->schema([
+                Repeater::make('items')
+                    ->relationship()
+                    ->hiddenLabel()
+                    ->orderColumn('sort')
+                    ->minItems(1)
+                    ->required()
+                    ->addActionLabel('Add item')
+                    ->live()
+                    ->columns(['default' => 2, 'md' => 12])
+                    ->itemLabel(fn (array $state): string => filled($state['description'] ?? null) ? Str::limit($state['description'], 70) : 'New item')
                     ->schema([
-                        Repeater::make('items')
-                            ->relationship()
-                            ->hiddenLabel()
-                            ->orderColumn('sort')
-                            ->minItems(1)
+                        Select::make('type')
+                            ->options($typeOptions)
+                            ->default(InvoiceItemType::Other->value)
                             ->required()
-                            ->addActionLabel('Add item')
                             ->live()
-                            ->columns(['default' => 2, 'md' => 12])
-                            ->itemLabel(fn (array $state): string => filled($state['description'] ?? null) ? Str::limit($state['description'], 70) : 'New item')
-                            ->schema([
-                                Select::make('type')
-                                    ->options(InvoiceItemType::class)
-                                    ->default(InvoiceItemType::Other->value)
-                                    ->required()
-                                    ->live()
-                                    ->afterStateUpdated(function (Set $set, InvoiceItemType|string|null $state): void {
-                                        $type = $state instanceof InvoiceItemType ? $state : InvoiceItemType::tryFrom((string) $state);
-                                        $set('unit', $type?->defaultUnit());
-                                    })
-                                    ->columnSpan(['default' => 2, 'md' => 3]),
+                            ->afterStateUpdated(function (Set $set, InvoiceItemType|string|null $state): void {
+                                $type = $state instanceof InvoiceItemType ? $state : InvoiceItemType::tryFrom((string) $state);
+                                $set('unit', $type?->defaultUnit());
+                            })
+                            ->columnSpan(['default' => 2, 'md' => 3]),
 
-                                TextInput::make('description')
-                                    ->required()
-                                    ->maxLength(255)
-                                    ->columnSpan(['default' => 2, 'md' => 9]),
+                        TextInput::make('description')
+                            ->required()
+                            ->maxLength(255)
+                            ->columnSpan(['default' => 2, 'md' => 9]),
 
-                                TextInput::make('quantity')
-                                    ->numeric()
-                                    ->required()
-                                    ->minValue(0.01)
-                                    ->default(1)
-                                    ->live(onBlur: true)
-                                    ->columnSpan(['default' => 1, 'md' => 2]),
+                        TextInput::make('quantity')
+                            ->numeric()
+                            ->required()
+                            ->minValue(0.01)
+                            ->default(1)
+                            ->live(onBlur: true)
+                            ->columnSpan(['default' => 1, 'md' => 2]),
 
-                                TextInput::make('unit')
-                                    ->placeholder('যেমন: student, মাস')
-                                    ->maxLength(20)
-                                    ->columnSpan(['default' => 1, 'md' => 2]),
+                        TextInput::make('unit')
+                            ->placeholder($unitPlaceholder)
+                            ->maxLength(20)
+                            ->columnSpan(['default' => 1, 'md' => 2]),
 
-                                TextInput::make('unit_price')
-                                    ->label('Unit price (৳)')
-                                    ->numeric()
-                                    ->required()
-                                    ->minValue(0)
-                                    ->live(onBlur: true)
-                                    ->columnSpan(['default' => 1, 'md' => 4]),
+                        TextInput::make('unit_price')
+                            ->label('Unit price (৳)')
+                            ->numeric()
+                            ->required()
+                            ->minValue(0)
+                            ->live(onBlur: true)
+                            ->columnSpan(['default' => 1, 'md' => 4]),
 
-                                TextEntry::make('line_amount')
-                                    ->label('Amount')
-                                    ->state(fn (Get $get): string => SchoolInvoice::money(
-                                        SchoolInvoice::fromPaisa(SchoolInvoice::lineAmountPaisa($get('quantity'), $get('unit_price'))),
-                                    ))
-                                    ->weight(FontWeight::Bold)
-                                    ->columnSpan(['default' => 1, 'md' => 4]),
-                            ]),
+                        TextEntry::make('line_amount')
+                            ->label('Amount')
+                            ->state(fn (Get $get): string => SchoolInvoice::money(
+                                SchoolInvoice::fromPaisa(SchoolInvoice::lineAmountPaisa($get('quantity'), $get('unit_price'))),
+                            ))
+                            ->weight(FontWeight::Bold)
+                            ->columnSpan(['default' => 1, 'md' => 4]),
+                    ]),
+            ]);
+    }
+
+    /**
+     * Notes printed under the invoice, and the live discount / VAT / total.
+     */
+    public static function notesAndSummary(): Grid
+    {
+        return Grid::make(['default' => 1, 'lg' => 2])
+            ->columnSpanFull()
+            ->schema([
+                Section::make('Notes')
+                    ->schema([
+                        Textarea::make('notes')
+                            ->hiddenLabel()
+                            ->helperText('ইনভয়েসের নিচে ছাপা হবে।')
+                            ->rows(5),
                     ]),
 
-                Grid::make(['default' => 1, 'lg' => 2])
-                    ->columnSpanFull()
+                Section::make('Summary')
+                    ->columns(2)
                     ->schema([
-                        Section::make('Notes')
-                            ->schema([
-                                Textarea::make('notes')
-                                    ->hiddenLabel()
-                                    ->helperText('ইনভয়েসের নিচে ছাপা হবে।')
-                                    ->rows(5),
-                            ]),
+                        TextInput::make('discount_amount')
+                            ->label('Discount (৳)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->live(onBlur: true),
 
-                        Section::make('Summary')
-                            ->columns(2)
-                            ->schema([
-                                TextInput::make('discount_amount')
-                                    ->label('Discount (৳)')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->default(0)
-                                    ->live(onBlur: true),
+                        TextInput::make('vat_percent')
+                            ->label('VAT (%)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->default(0)
+                            ->live(onBlur: true),
 
-                                TextInput::make('vat_percent')
-                                    ->label('VAT (%)')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(100)
-                                    ->default(0)
-                                    ->live(onBlur: true),
-
-                                self::summaryEntry('summary_subtotal', 'Subtotal', 'subtotal'),
-                                self::summaryEntry('summary_discount', 'Discount', 'discount'),
-                                self::summaryEntry('summary_vat', 'VAT', 'vat'),
-                                self::summaryEntry('summary_total', 'Total payable', 'total')
-                                    ->size(TextSize::Large)
-                                    ->color('primary'),
-                            ]),
+                        self::summaryEntry('summary_subtotal', 'Subtotal', 'subtotal'),
+                        self::summaryEntry('summary_discount', 'Discount', 'discount'),
+                        self::summaryEntry('summary_vat', 'VAT', 'vat'),
+                        self::summaryEntry('summary_total', 'Total payable', 'total')
+                            ->size(TextSize::Large)
+                            ->color('primary'),
                     ]),
             ]);
     }

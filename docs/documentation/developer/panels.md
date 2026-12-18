@@ -37,6 +37,7 @@
 | Software | School Invoices | `SchoolInvoiceResource` | 3 | `school-invoices` |
 | Software | SMS Vendors | `SmsVendorResource` | 3 | `sms-vendors` |
 | Software | SMS Response Codes | `SmsResponseCodeResource` | 3 | `sms-response-codes` |
+| Software | Custom Invoices | `CustomInvoiceResource` | 4 | `custom-invoices` |
 | Software | SMS Recharge Requests | `SmsRechargeRequestResource` | 4 | `sms-recharge-requests` |
 | Software | SMS Vendor Alerts | `SmsVendorAlertResource` | 5 | `sms-vendor-alerts` |
 | Software | School FAQ | `SchoolFaqResource` | 6 | `school-faqs` |
@@ -52,7 +53,8 @@
 
 | Resource | Query | রং | Tooltip |
 |---|---|---|---|
-| `SchoolInvoiceResource` | `SchoolInvoice::overdue()->count()` | danger | Overdue invoices |
+| `SchoolInvoiceResource` | `static::getEloquentQuery()->overdue()->count()` (শুধু স্কুলের) | danger | Overdue invoices |
+| `CustomInvoiceResource` | একই, `custom()` query-তে | danger | Overdue custom invoices |
 | `SmsRechargeRequestResource` | `status = pending` count | warning | Pending recharge requests |
 | `SmsVendorAlertResource` | `SmsVendorAlert::open()->count()` | danger | Open SMS vendor alerts |
 | `ContactMessageResource` | `ContactMessage::unread()->count()` | danger | Unread messages |
@@ -65,7 +67,8 @@
 |---|---|---|
 | `Filament\Widgets\SiteOverview` (sort 1) | Dashboard | Software (active), Unread messages (+৭ দিনে কত, লিংক Messages), Blog posts (published), Client reviews (active + গড় rating) |
 | `Filament\Widgets\SchoolStatsOverview` (`$isLazy = false`) | Dashboard ও `ListSchools` header | Active Schools, Total Students (প্রতিটা active স্কুলের `latestReport`-এর যোগফল), Overdue Schools (`isStale()`, লিংক `overdue` filter) |
-| `SchoolInvoices\Widgets\InvoiceStatsOverview` (`$isLazy = false`) | `ListSchoolInvoices` header | Outstanding, Overdue (লিংক filter), Collected this month (`paid_on` এই মাস), Drafts (লিংক filter) |
+| `SchoolInvoices\Widgets\InvoiceStatsOverview` (`$isLazy = false`) | `ListSchoolInvoices` header | Outstanding, Overdue (লিংক filter), Collected this month (`paid_on` এই মাস), Drafts (লিংক filter) - শুধু স্কুলের ইনভয়েস |
+| `CustomInvoices\Widgets\CustomInvoiceStatsOverview` | `ListCustomInvoices` header | একই চারটা, শুধু কাস্টম ইনভয়েস |
 | `Schools\Widgets\MonthlyStudentsChart` (`$isLazy = false`, bar, full width) | `EditSchool` footer | বছরের ১২ মাস; রিপোর্ট না থাকলে `null` (ফাঁকা), year filter |
 
 Dashboard-এ `->widgets([])` খালি, তাই শুধু discover হওয়া দুটো widget দেখায় (Account / Filament info widget নেই)।
@@ -76,7 +79,7 @@ Dashboard-এ `->widgets([])` খালি, তাই শুধু discover হ�
 |---|---|---|
 | Product, Post, TeamMember, Testimonial, SmsVendor | List / Create / Edit | |
 | School | List / Create / Edit | Create-এর পর Edit-এ redirect (`$canCreateAnother = false`) |
-| SchoolInvoice | List / Create / View / Edit | Create ও Edit-এর পর View-এ redirect |
+| SchoolInvoice, CustomInvoice | List / Create / View / Edit | Create ও Edit-এর পর View-এ redirect; কাস্টমের page-গুলো স্কুলের page extend করে |
 | ContactMessage | List / View | `canCreate()` false |
 | SmsResponseCode, SmsRechargeRequest, SmsVendorAlert, SchoolFaq | `Manage*` (একটা পেজ, modal form) | Recharge ও Alert-এ form নেই - শুধু table action |
 

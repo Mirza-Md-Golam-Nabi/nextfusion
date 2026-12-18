@@ -4,6 +4,7 @@
 
     /** @var SchoolInvoice $invoice */
     /** @var \App\Services\Invoice\InvoiceIssuer $issuer */
+    /** @var string $backUrl */
     $money = fn ($amount): string => number_format((float) $amount, 2);
     $vatLabel = rtrim(rtrim(number_format((float) $invoice->vat_percent, 2), '0'), '.');
     $balanceDue = $invoice->isCancelled() ? '0.00' : $invoice->balanceDue();
@@ -333,7 +334,7 @@
     <div class="toolbar">
         <span class="toolbar__title">Invoice {{ $invoice->display_number }} · {{ $invoice->bill_to_name }}</span>
         <span class="toolbar__actions">
-            <a class="btn" href="{{ \App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource::getUrl('view', ['record' => $invoice]) }}">&larr; Back</a>
+            <a class="btn" href="{{ $backUrl }}">&larr; Back</a>
             <button type="button" class="btn btn--primary" onclick="window.print()">Print / Save as PDF</button>
         </span>
     </div>

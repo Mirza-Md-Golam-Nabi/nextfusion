@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
@@ -85,9 +86,17 @@ class SchoolInvoiceResource extends Resource
         return parent::getDeleteAuthorizationResponse($record);
     }
 
+    /**
+     * Only invoices billed to a school — custom invoices have their own menu.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->forSchools();
+    }
+
     public static function getNavigationBadge(): ?string
     {
-        $overdue = SchoolInvoice::query()->overdue()->count();
+        $overdue = static::getEloquentQuery()->overdue()->count();
 
         return $overdue > 0 ? (string) $overdue : null;
     }

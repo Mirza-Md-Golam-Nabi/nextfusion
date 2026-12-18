@@ -21,7 +21,7 @@ NextFusion দুটো জিনিস একসাথে:
 | ১ | Website Content (Product, Post, Team, Testimonial) | [features/01-website-content.md](features/01-website-content.md) |
 | ২ | Contact Messages | [features/02-contact-messages.md](features/02-contact-messages.md) |
 | ৩ | Schools ও Student Report (push / pull) | [features/03-schools.md](features/03-schools.md) |
-| ৪ | School Invoices ও Payment | [features/04-school-invoices.md](features/04-school-invoices.md) |
+| ৪ | School Invoices, Custom Invoices ও Payment | [features/04-school-invoices.md](features/04-school-invoices.md) |
 | ৫ | SMS (rate, vendor, response code, recharge, alert) | [features/05-sms.md](features/05-sms.md) |
 | ৬ | Site Settings (`settings` টেবিল) | [features/06-settings.md](features/06-settings.md) |
 | ৭ | Public Website (Inertia React) | [features/07-public-website.md](features/07-public-website.md) |

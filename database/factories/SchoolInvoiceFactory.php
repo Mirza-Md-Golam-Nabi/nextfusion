@@ -34,6 +34,19 @@ class SchoolInvoiceFactory extends Factory
     }
 
     /**
+     * A custom invoice to a client that is not a school: no school, no month.
+     */
+    public function custom(): static
+    {
+        return $this->state(fn (): array => [
+            'school_id' => null,
+            'billing_year' => null,
+            'billing_month' => null,
+            'bill_to_name' => fake()->company(),
+        ]);
+    }
+
+    /**
      * Adds one student-fee line: students × rate.
      */
     public function withStudentFee(int $students = 200, float $ratePerStudent = 10): static

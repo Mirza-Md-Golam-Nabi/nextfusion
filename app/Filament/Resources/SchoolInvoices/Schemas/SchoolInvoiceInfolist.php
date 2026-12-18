@@ -40,7 +40,8 @@ class SchoolInvoiceInfolist
                             ->badge(),
                         TextEntry::make('period_label')
                             ->label('Billing month')
-                            ->placeholder('—'),
+                            ->placeholder('—')
+                            ->hidden(fn (SchoolInvoice $record): bool => $record->isCustom()),
                         TextEntry::make('issue_date')
                             ->label('Issue date')
                             ->date('d M Y'),
@@ -62,7 +63,7 @@ class SchoolInvoiceInfolist
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
                     ->schema([
                         TextEntry::make('bill_to_name')
-                            ->label('School')
+                            ->label(fn (SchoolInvoice $record): string => $record->isCustom() ? 'Client' : 'School')
                             ->weight(FontWeight::Bold),
                         TextEntry::make('bill_to_contact_person')
                             ->label('Attention')

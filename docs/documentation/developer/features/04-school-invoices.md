@@ -15,6 +15,7 @@
 - [৪.৯ Table ও widget](#৪৯-table-ও-widget)
 - [৪.১০ টেস্ট](#৪১০-টেস্ট)
 - [৪.১১ জানা সমস্যা ও সতর্কতা](#৪১১-জানা-সমস্যা-ও-সতর্কতা)
+- [৪.১২ Custom Invoices](#৪১২-custom-invoices)
 
 ---
 
@@ -28,7 +29,8 @@
 | Controller / View | `PrintSchoolInvoiceController`, `resources/views/invoices/school-invoice.blade.php` |
 | Models | `SchoolInvoice`, `SchoolInvoiceItem`, `SchoolInvoicePayment` |
 | Enums | `InvoiceStatus`, `InvoiceItemType`, `PaymentMethod` |
-| Test | `SchoolInvoiceTest`, `Unit/AmountInWordsTest` |
+| Custom invoice resource | `app/Filament/Resources/CustomInvoices/` - `CustomInvoiceResource` (extends `SchoolInvoiceResource`), `Schemas/CustomInvoiceForm`, `Tables/CustomInvoicesTable`, `Pages/{List, Create, View, Edit}CustomInvoice`, `Widgets/CustomInvoiceStatsOverview` - [৪.১২](#৪১২-custom-invoices) |
+| Test | `SchoolInvoiceTest`, `CustomInvoiceTest`, `Unit/AmountInWordsTest` |
 
 ## ৪.২ Database টেবিল
 
@@ -36,7 +38,7 @@
 
 | কলাম | নোট |
 |---|---|
-| `school_id` | **restrictOnDelete** |
+| `school_id` | nullable, **restrictOnDelete** - null = কাস্টম ইনভয়েস (migration `2026_12_18_122554_make_school_id_nullable_on_school_invoices_table`) |
 | `invoice_number` | max 30, unique, nullable - draft-এ null |
 | `status` | `draft`, `unpaid`, `partially_paid`, `paid`, `cancelled` |
 | `billing_year`, `billing_month` | nullable - শুধু অন্য বিলের ইনভয়েসে null |
@@ -75,7 +77,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 | Model | Event | কাজ |
 |---|---|---|
-| `SchoolInvoice` | `saving` | `applyTotals()` - DB থেকে items ও payments-এর যোগফল নিয়ে totals; draft / cancelled না হলে status: paid ≥ total → Paid, paid > 0 → PartiallyPaid, নইলে Unpaid |
+| `SchoolInvoice` | `saving` | `applyTotals()` - DB থেকে items ও payments-এর যোগফল নিয়ে totals; draft / cancelled না হলে status: paid ≥ total → Paid, paid > 0 → PartiallyPaid, নইলে Unpaid। নতুন (`! exists`) ইনভয়েসে `discount_amount` cap করা হয় না - তখনও items সেভ হয়নি (subtotal 0), cap করলে ফর্মের ছাড় মুছে যেত; items সেভ হলে `recalculate()`-এ cap হয় |
 | `SchoolInvoiceItem` | `saving` | `amount` হিসাব |
 | `SchoolInvoiceItem` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
 | `SchoolInvoicePayment` | `saved`, `deleted` | `SchoolInvoice::recalculate($id)` |
@@ -161,13 +163,13 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ## ৪.৯ Table ও widget
 
-- `SchoolInvoicesTable` - default sort `issue_date desc, id desc`; `display_number` সার্চ / sort `invoice_number`-এ; `balance_due` state (cancelled → 0); filters status (multiple), school, overdue।
-- `InvoiceStatsOverview` - `selectRaw('COALESCE(SUM(total - amount_paid), 0) as due, COUNT(*) as invoices')` outstanding ও overdue-তে; collected = এই মাসের `paid_on`; drafts count; Overdue ও Drafts stat-এ filter-সহ URL।
-- Badge: `SchoolInvoice::overdue()` (outstanding ও `due_date < today`)।
+- `SchoolInvoicesTable::configure($table, bool $forSchools = true)` - default sort `issue_date desc, id desc`; `display_number` সার্চ / sort `invoice_number`-এ; `balance_due` state (cancelled → 0); filters status (multiple), school, overdue। `$forSchools = false` (কাস্টম) হলে `bill_to_name`-এর label Client, Month কলাম ও school filter লুকানো।
+- `InvoiceStatsOverview` - `invoices()` (ডিফল্ট `forSchools()`) ও `resource()` override করা যায়; collected-এ শুধু সেই ইনভয়েসগুলোর payment (`whereIn('school_invoice_id', ...)`)। `selectRaw('COALESCE(SUM(total - amount_paid), 0) as due, COUNT(*) as invoices')` outstanding ও overdue-তে; collected = এই মাসের `paid_on`; drafts count; Overdue ও Drafts stat-এ filter-সহ URL।
+- Badge: `static::getEloquentQuery()->overdue()` (outstanding ও `due_date < today`) - তাই প্রতিটা মেনু নিজের ইনভয়েস গোনে।
 
 ## ৪.১০ টেস্ট
 
-`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `Unit/AmountInWordsTest` - লাখ-কোটি।
+`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, discount-এর পর VAT, discount cap; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `CustomInvoiceTest` - স্কুল ও মাস ছাড়া draft (discount-সহ), client name ও item বাধ্যতামূলক, মাথাপিছু type নেই, দুই তালিকা আলাদা ও অন্য resource-এর URL-এ 404, একই নম্বর ধারা, issue-এর পর edit 403, payment ও cancel, প্রিন্টে client ও Back লিংক। `Unit/AmountInWordsTest` - লাখ-কোটি।
 
 ## ৪.১১ জানা সমস্যা ও সতর্কতা
 
@@ -177,3 +179,21 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 - Payment যেকোনো অবস্থায় (Paid-ও) মোছা যায়; কোনো audit log নেই।
 - `InvoiceIssuer` প্রিন্টের সময় Setting পড়ে - পুরনো ইনভয়েসের কোম্পানি তথ্য snapshot নয়।
 - স্কুলের রেকর্ডে `restrictOnDelete` - ইনভয়েস থাকলে স্কুল মোছা যায় না ([৩.৯](03-schools.md#৩৯-জানা-সমস্যা-ও-সতর্কতা))।
+
+## ৪.১২ Custom Invoices
+
+স্কুল নয় এমন ক্লায়েন্টের ইনভয়েস = `school_invoices`-এর যে সারির `school_id` **null**। আলাদা টেবিল বা model নেই - items, payments, totals, `issue()`, `cancel()`, `nextNumber()` (একই `NF-{year}-` ধারা), প্রিন্ট সব একই।
+
+| অংশ | কাজ |
+|---|---|
+| `SchoolInvoice::scopeForSchools()` / `scopeCustom()` | `whereNotNull` / `whereNull('school_id')` |
+| `SchoolInvoice::isCustom()` | `school_id === null` |
+| `SchoolInvoiceResource::getEloquentQuery()` | `forSchools()` - কাস্টম ইনভয়েসের view / edit URL এখানে 404 |
+| `CustomInvoiceResource` | `SchoolInvoiceResource`-কে extend করে - infolist, `PaymentsRelationManager`, edit / delete authorization, badge উত্তরাধিকার; `getEloquentQuery()` = `SchoolInvoice::query()->custom()`; slug `custom-invoices`, label Custom Invoices, sort 4, icon `OutlinedDocumentText` |
+| `CustomInvoiceForm` | `SchoolInvoiceForm`-এর public helper দিয়ে: `dateFields()`, `billToSection()` (label Client name), `itemsSection()` (type options `InvoiceItemType::otherBillOptions()` - মাথাপিছু তিনটা বাদ), `notesAndSummary()`। `school_id` ফর্মে নেই, তাই null সেভ হয় |
+| Pages | `CreateCustomInvoice` / `ViewCustomInvoice` / `EditCustomInvoice` স্কুলের page-গুলো extend করে শুধু `$resource` বদলায় (Setting-এর VAT ও notes, header actions একই); `ListCustomInvoices`-এ Generate monthly নেই |
+| `CustomInvoiceStatsOverview` | `InvoiceStatsOverview`-এর `invoices()` = `custom()`, `resource()` = `CustomInvoiceResource` |
+| `SchoolInvoiceInfolist` | `isCustom()` হলে label Client, Billing month লুকানো |
+| `CancelInvoiceAction` | কাস্টম ইনভয়েসে modal বার্তায় "এই মাসের" অংশ নেই |
+| প্রিন্ট | একই route `school-invoices.print`; `PrintSchoolInvoiceController` `backUrl` পাঠায় - `isCustom()` অনুযায়ী `CustomInvoiceResource` বা `SchoolInvoiceResource`-এর view |
+| Factory | `SchoolInvoiceFactory::custom()` - `school_id`, `billing_year`, `billing_month` null; `issued()` state item ছাড়া ব্যর্থ হয়, তাই টেস্টে আগে item যোগ করে `issue()` |

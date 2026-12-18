@@ -92,7 +92,7 @@ README.md-তে Nginx / Supervisor / cron সহ সাধারণ VPS deploy-
 |---|---|
 | `app/Console/Commands/` | `PullSchoolStudentReports` |
 | `app/Enums/` | `BillingCycle`, `InvoiceItemType`, `InvoiceStatus`, `PaymentMethod`, `PostCategory`, `ProductStatus`, `SchoolFaqAudience`, `SchoolReportSource`, `SmsRechargeRequestStatus`, `SmsVendorDriver` |
-| `app/Filament/Resources/` | `Products`, `Posts`, `TeamMembers`, `Testimonials`, `ContactMessages`, `Schools`, `SchoolInvoices`, `SmsVendors`, `SmsResponseCodes`, `SmsRechargeRequests`, `SmsVendorAlerts`, `SchoolFaqs` - প্রতিটায় `Schemas/`, `Tables/`, `Pages/`, দরকারে `Actions/`, `RelationManagers/`, `Widgets/` |
+| `app/Filament/Resources/` | `Products`, `Posts`, `TeamMembers`, `Testimonials`, `ContactMessages`, `Schools`, `SchoolInvoices`, `CustomInvoices`, `SmsVendors`, `SmsResponseCodes`, `SmsRechargeRequests`, `SmsVendorAlerts`, `SchoolFaqs` - প্রতিটায় `Schemas/`, `Tables/`, `Pages/`, দরকারে `Actions/`, `RelationManagers/`, `Widgets/` |
 | `app/Filament/Pages/` | `Settings` |
 | `app/Jobs/` | `PushSchoolFaqsToAllSchools` ([০.১০](#০১০-queue-scheduler-ও-command)) |
 | `app/Filament/Widgets/` | `SiteOverview`, `SchoolStatsOverview` |
@@ -262,6 +262,7 @@ PushSchoolSmsCreditService / ResponseCodes / Vendors / Faqs (422 নিজস্
 | `ProductionDatabaseSeederTest` | প্রথম deploy-এ seed, পরের deploy-এ admin / product / post / setting / code overwrite না হওয়া |
 | `SchoolStudentReportTest` | school code / secret, push / pull, মাসে এক রেকর্ড, signature, inactive, overdue, Fetch / Fetch All, env মান, secret regenerate, stats, চার্ট |
 | `SchoolInvoiceTest` | মাসিক draft, duplicate / রিপোর্ট নেই / rate নেই, cancel-এ মাস মুক্ত, discount / VAT, নম্বর, item ছাড়া issue নয়, পেমেন্ট ও status, প্রিন্ট guest থেকে লুকানো |
+| `CustomInvoiceTest` | স্কুল ছাড়া draft, client name / item বাধ্যতামূলক, দুই তালিকা আলাদা, একই নম্বর ধারা, payment / cancel, প্রিন্টের Back লিংক |
 | `SchoolSmsRateTest` | rate push signature, save-এ push, অপরিবর্তিত হলে না, ব্যর্থতায় বার্তা, validation, resend বাটন |
 | `SmsResponseCodeTest` | seed, account error flag, duplicate, push ও push-to-all, resend, 422 বার্তা |
 | `SmsVendorTest` | encrypted key, per-school seal, push-to-all, resend, 422 বার্তা |

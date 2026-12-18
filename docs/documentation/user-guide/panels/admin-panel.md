@@ -54,7 +54,8 @@
 
 | মেনু | রং | সংখ্যার অর্থ |
 |---|---|---|
-| Software → School Invoices | লাল | মেয়াদ পেরিয়ে গেছে কিন্তু পুরো টাকা আসেনি, এমন ইনভয়েস |
+| Software → School Invoices | লাল | মেয়াদ পেরিয়ে গেছে কিন্তু পুরো টাকা আসেনি, এমন স্কুলের ইনভয়েস |
+| Software → Custom Invoices | লাল | মেয়াদ পেরিয়ে গেছে কিন্তু পুরো টাকা আসেনি, এমন কাস্টম ইনভয়েস |
 | Software → SMS Recharge Requests | হলুদ | Credit করা বাকি এমন রিচার্জের অনুরোধ |
 | Software → SMS Vendor Alerts | লাল | সমাধান না হওয়া SMS সমস্যা |
 | Inbox → Messages | লাল | না-পড়া মেসেজ |
@@ -70,6 +71,7 @@
 | Software | Software | কোম্পানির সফটওয়্যারগুলো (ওয়েবসাইটের Services) | [Website Content](../features/01-website-content.md#১২-software---সফটওয়্যার) |
 | Software | School Management | স্কুল যোগ করা, student / teacher / staff সংখ্যার রিপোর্ট | [School Management](../features/03-schools.md) |
 | Software | School Invoices | স্কুলের মাসিক ইনভয়েস ও পেমেন্ট | [School Invoices](../features/04-school-invoices.md) |
+| Software | Custom Invoices | স্কুল ছাড়া যেকোনো ক্লায়েন্টের ইনভয়েস ও পেমেন্ট | [Custom Invoices](../features/04-school-invoices.md#৪১৩-custom-invoices---যেকোনো-ক্লায়েন্টের-ইনভয়েস) |
 | Software | SMS Vendors | SMS পাঠানোর প্রতিষ্ঠানের অ্যাকাউন্ট | [SMS](../features/05-sms.md#৫৪-sms-vendors) |
 | Software | SMS Response Codes | SMS প্রতিষ্ঠানের উত্তর-কোডের অর্থ | [SMS](../features/05-sms.md#৫৫-sms-response-codes) |
 | Software | SMS Recharge Requests | স্কুলের SMS রিচার্জের অনুরোধ | [SMS](../features/05-sms.md#৫৬-sms-recharge-requests) |

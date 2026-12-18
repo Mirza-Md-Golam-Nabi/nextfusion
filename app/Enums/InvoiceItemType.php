@@ -58,6 +58,19 @@ enum InvoiceItemType: string implements HasLabel
         return [self::StudentFee, self::TeacherFee, self::StaffFee];
     }
 
+    /**
+     * Every type except the per-head school fees — what a custom invoice offers.
+     *
+     * @return array<string, string>
+     */
+    public static function otherBillOptions(): array
+    {
+        return collect(self::cases())
+            ->reject(fn (self $type): bool => $type->isHeadcountFee())
+            ->mapWithKeys(fn (self $type): array => [$type->value => $type->getLabel()])
+            ->all();
+    }
+
     public function isHeadcountFee(): bool
     {
         return in_array($this, self::headcountFees(), true);

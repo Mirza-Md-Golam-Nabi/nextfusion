@@ -24,7 +24,9 @@ class CancelInvoiceAction
             ->visible(fn (SchoolInvoice $record): bool => ! $record->isDraft() && ! $record->isCancelled() && ! $record->payments()->exists())
             ->requiresConfirmation()
             ->modalHeading('Cancel this invoice?')
-            ->modalDescription('ইনভয়েসটা মুছবে না — "CANCELLED" ছাপসহ রেকর্ডে থাকবে, আর এই মাসের জন্য নতুন ইনভয়েস বানানো যাবে।')
+            ->modalDescription(fn (SchoolInvoice $record): string => $record->isCustom()
+                ? 'ইনভয়েসটা মুছবে না — "CANCELLED" ছাপসহ রেকর্ডে থাকবে। দরকার হলে নতুন ইনভয়েস বানান।'
+                : 'ইনভয়েসটা মুছবে না — "CANCELLED" ছাপসহ রেকর্ডে থাকবে, আর এই মাসের জন্য নতুন ইনভয়েস বানানো যাবে।')
             ->schema([
                 TextInput::make('reason')
                     ->label('Reason')

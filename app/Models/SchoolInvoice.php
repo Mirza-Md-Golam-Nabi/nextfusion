@@ -14,10 +14,11 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * An official bill from NextFusion to one school. A draft can be edited
- * freely and has no number; issuing gives it the next number in the year's
- * series and freezes it. A wrong issued invoice is cancelled, never deleted,
- * so the number series has no holes.
+ * An official bill from NextFusion to one school, or — with no school — a
+ * custom invoice to any other client. A draft can be edited freely and has no
+ * number; issuing gives it the next number in the year's series (one series
+ * for both kinds) and freezes it. A wrong issued invoice is cancelled, never
+ * deleted, so the number series has no holes.
  */
 class SchoolInvoice extends Model
 {
@@ -106,6 +107,22 @@ class SchoolInvoice extends Model
     }
 
     /**
+     * Invoices billed to a school — the School Invoices menu.
+     */
+    public function scopeForSchools(Builder $query): void
+    {
+        $query->whereNotNull('school_id');
+    }
+
+    /**
+     * Invoices to any other client, with no school — the Custom Invoices menu.
+     */
+    public function scopeCustom(Builder $query): void
+    {
+        $query->whereNull('school_id');
+    }
+
+    /**
      * Recomputes subtotal, VAT, total, paid amount and — for issued invoices —
      * the payment status. Works in paisa so rounding never loses a taka.
      */
@@ -120,7 +137,12 @@ class SchoolInvoice extends Model
         $paidPaisa = $this->exists ? self::toPaisa($this->payments()->sum('amount')) : 0;
 
         $this->subtotal = self::fromPaisa($totals['subtotal']);
-        $this->discount_amount = self::fromPaisa($totals['discount']);
+        // A new invoice is saved before its items, so its subtotal is still 0:
+        // capping the discount now would wipe it. It is capped once the items
+        // are saved and the invoice is recalculated.
+        if ($this->exists) {
+            $this->discount_amount = self::fromPaisa($totals['discount']);
+        }
         $this->vat_amount = self::fromPaisa($totals['vat']);
         $this->total = self::fromPaisa($totalPaisa);
         $this->amount_paid = self::fromPaisa($paidPaisa);
@@ -231,6 +253,11 @@ class SchoolInvoice extends Model
         $nextSequence = $lastNumber === null ? 1 : ((int) substr($lastNumber, strlen($seriesPrefix))) + 1;
 
         return $seriesPrefix.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function isCustom(): bool
+    {
+        return $this->school_id === null;
     }
 
     public function isDraft(): bool

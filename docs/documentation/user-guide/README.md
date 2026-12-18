@@ -30,7 +30,7 @@
 | ১ | Website Content | সফটওয়্যার, প্রাইসিং, FAQ, ডেমো, ব্লগ, টিম, ক্লায়েন্ট রিভিউ | [features/01-website-content.md](features/01-website-content.md) |
 | ২ | Contact Messages | ওয়েবসাইটের যোগাযোগ ফর্মে আসা মেসেজ | [features/02-contact-messages.md](features/02-contact-messages.md) |
 | ৩ | School Management | স্কুল যোগ করা, সংযোগের তথ্য, student / teacher / staff সংখ্যার রিপোর্ট | [features/03-schools.md](features/03-schools.md) |
-| ৪ | School Invoices | মাসিক ইনভয়েস, অন্য বিল, পেমেন্ট, প্রিন্ট | [features/04-school-invoices.md](features/04-school-invoices.md) |
+| ৪ | School Invoices | মাসিক ইনভয়েস, অন্য বিল, পেমেন্ট, প্রিন্ট, যেকোনো ক্লায়েন্টের Custom Invoice | [features/04-school-invoices.md](features/04-school-invoices.md) |
 | ৫ | SMS | প্রতি SMS চার্জ, SMS Vendor, Response Code, রিচার্জ, Vendor Alert | [features/05-sms.md](features/05-sms.md) |
 | ৬ | Site Settings | যোগাযোগের তথ্য, সোশ্যাল লিংক, ইনভয়েসের তথ্য | [features/06-settings.md](features/06-settings.md) |
 | ৭ | Public Website | ওয়েবসাইটের পেজ, ভাষা, যোগাযোগ ফর্ম, লাইভ ডেমো | [features/07-public-website.md](features/07-public-website.md) |
@@ -44,6 +44,7 @@
 - **ওয়েবসাইটের লেখা বদলাবেন:** [Website Content](features/01-website-content.md) ও [Site Settings](features/06-settings.md)।
 - **নতুন স্কুল চালু করবেন:** [School Management](features/03-schools.md), তারপর [SMS](features/05-sms.md)।
 - **মাসের বিল করবেন:** [School Invoices](features/04-school-invoices.md)।
+- **স্কুল ছাড়া অন্য ক্লায়েন্টকে বিল দেবেন:** [Custom Invoices](features/04-school-invoices.md#৪১৩-custom-invoices---যেকোনো-ক্লায়েন্টের-ইনভয়েস)।
 - **স্কুলের FAQ লিখবেন:** [School FAQ](features/08-school-faq.md)।
 
 ## নির্দেশিকায় ব্যবহৃত চিহ্ন
