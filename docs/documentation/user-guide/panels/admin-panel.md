@@ -74,6 +74,7 @@
 | Software | SMS Response Codes | SMS প্রতিষ্ঠানের উত্তর-কোডের অর্থ | [SMS](../features/05-sms.md#৫৫-sms-response-codes) |
 | Software | SMS Recharge Requests | স্কুলের SMS রিচার্জের অনুরোধ | [SMS](../features/05-sms.md#৫৬-sms-recharge-requests) |
 | Software | SMS Vendor Alerts | স্কুলে SMS আটকে যাওয়ার সতর্কবার্তা | [SMS](../features/05-sms.md#৫৭-sms-vendor-alerts) |
+| Software | School FAQ | স্কুলের সফটওয়্যারে দেখানো প্রশ্ন-উত্তর | [School FAQ](../features/08-school-faq.md) |
 | Content | Blog & Updates | ব্লগ পোস্ট ও আপডেট | [Website Content](../features/01-website-content.md#১৩-blog--updates---ব্লগ) |
 | Content | Client reviews | ক্লায়েন্টদের রিভিউ | [Website Content](../features/01-website-content.md#১৫-client-reviews---ক্লায়েন্ট-রিভিউ) |
 | Content | Team | টিমের সদস্য | [Website Content](../features/01-website-content.md#১৪-team---টিমের-সদস্য) |
@@ -88,7 +89,8 @@
 2. স্কুলের পেজে **স্কুলের .env ফাইলে যা বসবে** অংশের তিনটা লাইন কপি করে স্কুলের সার্ভারে বসান (বা যিনি সার্ভার দেখেন তাকে দিন)। ([৩.৪](../features/03-schools.md#৩৪-স্কুলের-সাথে-সংযোগ-env-এর-তিনটা-লাইন))
 3. স্কুলের পেজে **Fetch Now** চেপে দেখুন সংযোগ কাজ করছে কিনা। student সংখ্যা এলে সংযোগ ঠিক আছে।
 4. **Send SMS Rate**, **Send SMS Vendors** ও **Send Response Codes** চাপুন, যাতে স্কুল SMS পাঠাতে পারে। ([৫.৮](../features/05-sms.md#৫৮-নতুন-স্কুলে-sms-চালু-করা))
-5. স্কুল SMS ব্যালেন্স চাইলে **SMS Recharge Requests**-এ অনুরোধ আসবে; টাকা পেলে **Credit** করুন।
+5. **Send FAQ** চাপুন, যাতে স্কুলের FAQ পাতায় প্রশ্ন-উত্তর দেখায়। ([৮.৫](../features/08-school-faq.md#৮৫-স্কুলে-পাঠানো))
+6. স্কুল SMS ব্যালেন্স চাইলে **SMS Recharge Requests**-এ অনুরোধ আসবে; টাকা পেলে **Credit** করুন।
 
 ## ক.৬ দৈনন্দিন কাজ
 
@@ -115,5 +117,6 @@
 | SMS চার্জ স্কুলে পাঠানো | স্কুলের পেজে **Charge per SMS** বদলে সেভ করলে |
 | স্কুলের রিপোর্ট গ্রহণ | স্কুল নিজে পাঠালে (মাসে একবার) |
 | রিচার্জের অনুরোধ ও SMS Alert গ্রহণ | স্কুল পাঠালে |
+| FAQ সব স্কুলে পাঠানো | **School FAQ**-এ কোনো প্রশ্ন যোগ, বদল বা মোছার এক-দুই মিনিটের মধ্যে |
 
 **মনে রাখুন:** SMS Vendor বা Response Code বদলালে সেগুলো নিজে থেকে স্কুলে যায় না। বদলানোর পর **সব স্কুলে পাঠান** চাপতে হয়।

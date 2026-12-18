@@ -153,6 +153,7 @@ NextFusion  ◄──(School ID + Secret দিয়ে সই করা রি
 | **Send SMS Rate** | প্রতি SMS চার্জ আবার পাঠায় | School Site URL ও Charge per SMS থাকলে |
 | **Send SMS Vendors** | SMS Vendor-এর তালিকা পাঠায় | School Site URL থাকলে |
 | **Send Response Codes** | Response Code-এর তালিকা পাঠায় | School Site URL থাকলে |
+| **Send FAQ** | School FAQ-এর তালিকা পাঠায় ([৮.৫](08-school-faq.md#৮৫-স্কুলে-পাঠানো)) | School Site URL থাকলে |
 | **Regenerate Secret** | নতুন Secret তৈরি করে | সবসময় |
 | **Delete** | স্কুল মুছে ফেলে | সবসময় |
 

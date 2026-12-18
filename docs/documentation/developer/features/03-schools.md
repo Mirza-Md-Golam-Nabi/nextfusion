@@ -119,7 +119,7 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 
 **`EditSchool`**:
 
-- Header: `PullStudentReportAction`, `PushSmsRateAction`, `PushSmsVendorsAction`, `PushSmsResponseCodesAction`, `RegenerateSecretAction`, `DeleteAction`
+- Header: `PullStudentReportAction`, `PushSmsRateAction`, `PushSmsVendorsAction`, `PushSmsResponseCodesAction`, `PushFaqsAction` ([৮](08-school-faq.md)), `RegenerateSecretAction`, `DeleteAction`
 - `afterSave()`: `sms_rate_per_sms` `wasChanged` এবং null নয় এবং `base_url` আছে → `PushSmsRateAction::push()`
 - Footer widget: `MonthlyStudentsChart`
 

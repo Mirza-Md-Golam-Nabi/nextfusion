@@ -81,19 +81,20 @@ README.md-তে Nginx / Supervisor / cron সহ সাধারণ VPS deploy-
 | `APP_WEBSITE_LOCALE` | `bn` - পাবলিক ওয়েবসাইটের ডিফল্ট ভাষা (`config('app.website_locale')`) |
 | `SCHOOL_SIGNATURE_TOLERANCE_SECONDS` | ডিফল্ট ৩০০ - স্কুলের signed request কত পুরনো হলে বাতিল |
 | `SCHOOL_REPORT_STALE_AFTER_DAYS` | ডিফল্ট ৩৫ - এত দিনে রিপোর্ট না এলে স্কুল Overdue |
-| `QUEUE_CONNECTION` | `database` |
+| `QUEUE_CONNECTION` | `database` - FAQ auto push-এর জন্য worker চালু থাকতে হবে ([০.১০](#০১০-queue-scheduler-ও-command)) |
 | `MAIL_*` | এখন কোনো মেইল পাঠানো হয় না |
 
-`config/schools.php`-এ বাকি মান: স্কুলের endpoint path (`pull_path`, `sms_rate_path`, `sms_response_codes_path`, `sms_vendors_path`, `sms_credit_path`), `pull_connect_timeout_seconds` (১০), `pull_timeout_seconds` (২০)।
+`config/schools.php`-এ বাকি মান: স্কুলের endpoint path (`pull_path`, `sms_rate_path`, `sms_response_codes_path`, `sms_vendors_path`, `sms_credit_path`, `faqs_path`), `pull_connect_timeout_seconds` (১০), `pull_timeout_seconds` (২০)।
 
 ## ০.৪ ফোল্ডার কাঠামো
 
 | ফোল্ডার | কী আছে |
 |---|---|
 | `app/Console/Commands/` | `PullSchoolStudentReports` |
-| `app/Enums/` | `BillingCycle`, `InvoiceItemType`, `InvoiceStatus`, `PaymentMethod`, `PostCategory`, `ProductStatus`, `SchoolReportSource`, `SmsRechargeRequestStatus`, `SmsVendorDriver` |
-| `app/Filament/Resources/` | `Products`, `Posts`, `TeamMembers`, `Testimonials`, `ContactMessages`, `Schools`, `SchoolInvoices`, `SmsVendors`, `SmsResponseCodes`, `SmsRechargeRequests`, `SmsVendorAlerts` - প্রতিটায় `Schemas/`, `Tables/`, `Pages/`, দরকারে `Actions/`, `RelationManagers/`, `Widgets/` |
+| `app/Enums/` | `BillingCycle`, `InvoiceItemType`, `InvoiceStatus`, `PaymentMethod`, `PostCategory`, `ProductStatus`, `SchoolFaqAudience`, `SchoolReportSource`, `SmsRechargeRequestStatus`, `SmsVendorDriver` |
+| `app/Filament/Resources/` | `Products`, `Posts`, `TeamMembers`, `Testimonials`, `ContactMessages`, `Schools`, `SchoolInvoices`, `SmsVendors`, `SmsResponseCodes`, `SmsRechargeRequests`, `SmsVendorAlerts`, `SchoolFaqs` - প্রতিটায় `Schemas/`, `Tables/`, `Pages/`, দরকারে `Actions/`, `RelationManagers/`, `Widgets/` |
 | `app/Filament/Pages/` | `Settings` |
+| `app/Jobs/` | `PushSchoolFaqsToAllSchools` ([০.১০](#০১০-queue-scheduler-ও-command)) |
 | `app/Filament/Widgets/` | `SiteOverview`, `SchoolStatsOverview` |
 | `app/Filament/Support/` | `LocalizedFields` (en/bn ট্যাব ও translatable কলাম) |
 | `app/Http/Controllers/` | পাবলিক পেজ, API (স্কুল থেকে আসা), `PrintSchoolInvoiceController` |
@@ -187,13 +188,14 @@ Header: `X-School-Id` (school_code), `X-Timestamp`, `X-Signature` (raw body-র 
 | `PushSchoolSmsResponseCodesService` | `POST /api/central/sms-response-codes` | `{codes: SmsResponseCode::payload()}` | `{synced}` (int) |
 | `PushSchoolSmsVendorsService` | `POST /api/central/sms-vendors` | `{vendors: SmsVendor::payloadFor($school)}` | `{synced}` (int) |
 | `PushSchoolSmsCreditService` | `POST /api/central/sms-credit` | `{amount, reference, recharge_request_id, note}` | `{balance}` (numeric) |
+| `PushSchoolFaqsService` | `POST /api/central/faqs` | `{faqs: SchoolFaq::payload()}` | `{synced}` (int) |
 
 উত্তর প্রত্যাশিত shape-এর না হলে `RuntimeException('স্কুলের উত্তরটা প্রত্যাশিত মতো নয়।')`। `base_url` ফাঁকা হলে `RuntimeException('এই স্কুলের Base URL দেওয়া নেই।')`।
 
 **Error বার্তা:** প্রতিটা service-এর static `describeFailure(Throwable)` admin-কে দেখানোর মতো বাংলা বার্তা দেয়, একটা আরেকটার ওপর chain করা:
 
 ```
-PushSchoolSmsCreditService / ResponseCodes / Vendors (422 নিজস্ব বার্তা)
+PushSchoolSmsCreditService / ResponseCodes / Vendors / Faqs (422 নিজস্ব বার্তা; Faqs-এ 404-ও)
         └─► PushSchoolSmsRateService (403 = signature মেলেনি)
                 └─► PullSchoolStudentReportService (ConnectionException, 401, অন্য status, default = message)
 ```
@@ -207,7 +209,8 @@ PushSchoolSmsCreditService / ResponseCodes / Vendors (422 নিজস্ব ব
 ## ০.১০ Queue, Scheduler ও Command
 
 - **Scheduler-এ কিছু নেই** (`routes/console.php`-এ শুধু ডিফল্ট `inspire`)। README cron দিতে বলে, কিন্তু এখন দরকার নেই।
-- কোনো Job / Notification / Mail নেই। স্কুলের সাথে সব HTTP call request-এর ভেতরেই synchronous চলে (Fetch All / সব স্কুলে পাঠান লুপ করে)।
+- **একটাই Job:** `PushSchoolFaqsToAllSchools` - `SchoolFaq` save / delete হলে dispatch হয়, সব active স্কুলে FAQ পাঠায় ([features/08-school-faq.md](features/08-school-faq.md#৮৫-push-auto-সব-স্কুলে-এক-স্কুলে))। `QUEUE_CONNECTION=database`, তাই সার্ভারে `queue:work` চালু রাখতে হবে (README-এর Supervisor অংশ); deploy.sh শেষে `queue:restart` চালায়।
+- কোনো Notification / Mail নেই। বাকি সব HTTP call request-এর ভেতরেই synchronous চলে (Fetch All / সব স্কুলে পাঠান / Sync to schools লুপ করে)।
 - Command: `php artisan schools:pull-student-reports` - সব active + base_url আছে এমন স্কুল থেকে pull; ব্যর্থ থাকলে exit code FAILURE। **Schedule করা নেই** - হাতে বা ভবিষ্যতে scheduler-এ।
 
 ## ০.১১ Localization
@@ -264,6 +267,7 @@ PushSchoolSmsCreditService / ResponseCodes / Vendors (422 নিজস্ব ব
 | `SmsVendorTest` | encrypted key, per-school seal, push-to-all, resend, 422 বার্তা |
 | `SmsRechargeRequestTest` | signed request সেভ, resend-এ duplicate নয়, signature / inactive / invalid, list ও badge, credit ও ব্যর্থতা |
 | `SmsVendorAlertTest` | alert সেভ ও vendor link, repeat count, নতুন code / resolve-এর পর নতুন, signature, open filter ও resolve |
+| `SchoolFaqTest` | seed একবারই, signed payload-এ শুধু active, save / delete-এ job queue, job-এ ব্যর্থ স্কুল skip, Sync to schools ও Send FAQ, ব্যর্থতার বার্তা |
 | `Unit/AmountInWordsTest` | লাখ-কোটি পদ্ধতিতে কথায় টাকা |
 
 ## ০.১৬ জানা সমস্যা ও সতর্কতা

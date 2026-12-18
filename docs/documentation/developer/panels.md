@@ -1,19 +1,19 @@
-# ৮. Admin প্যানেলের কাঠামো - Developer Reference
+# ৯. Admin প্যানেলের কাঠামো - Developer Reference
 
 ব্যবহারকারী নির্দেশিকা: [../user-guide/panels/admin-panel.md](../user-guide/panels/admin-panel.md)
 
 ## সূচিপত্র
 
-- [৮.১ Panel provider](#৮১-panel-provider)
-- [৮.২ Navigation ম্যাপ](#৮২-navigation-ম্যাপ)
-- [৮.৩ Navigation badge](#৮৩-navigation-badge)
-- [৮.৪ Widget](#৮৪-widget)
-- [৮.৫ Resource-এর page ধরন](#৮৫-resource-এর-page-ধরন)
-- [৮.৬ টেস্ট](#৮৬-টেস্ট)
+- [৯.১ Panel provider](#৯১-panel-provider)
+- [৯.২ Navigation ম্যাপ](#৯২-navigation-ম্যাপ)
+- [৯.৩ Navigation badge](#৯৩-navigation-badge)
+- [৯.৪ Widget](#৯৪-widget)
+- [৯.৫ Resource-এর page ধরন](#৯৫-resource-এর-page-ধরন)
+- [৯.৬ টেস্ট](#৯৬-টেস্ট)
 
 ---
 
-## ৮.১ Panel provider
+## ৯.১ Panel provider
 
 `app/Providers/Filament/AdminPanelProvider.php`:
 
@@ -28,7 +28,7 @@
 | Discovery | `Filament/Resources`, `Filament/Pages`, `Filament/Widgets` |
 | Pages | `Dashboard` |
 
-## ৮.২ Navigation ম্যাপ
+## ৯.২ Navigation ম্যাপ
 
 | Group | Label | Class | Sort | Slug |
 |---|---|---|---|---|
@@ -39,6 +39,7 @@
 | Software | SMS Response Codes | `SmsResponseCodeResource` | 3 | `sms-response-codes` |
 | Software | SMS Recharge Requests | `SmsRechargeRequestResource` | 4 | `sms-recharge-requests` |
 | Software | SMS Vendor Alerts | `SmsVendorAlertResource` | 5 | `sms-vendor-alerts` |
+| Software | School FAQ | `SchoolFaqResource` | 6 | `school-faqs` |
 | Content | Blog & Updates | `PostResource` | 1 | `posts` |
 | Content | Client reviews | `TestimonialResource` | 2 | `testimonials` |
 | Content | Team | `TeamMemberResource` | 3 | `team-members` |
@@ -47,7 +48,7 @@
 
 তিনটা resource-এর sort 3 - একই sort-এর মধ্যে ক্রম Filament-এর নিজের নিয়মে।
 
-## ৮.৩ Navigation badge
+## ৯.৩ Navigation badge
 
 | Resource | Query | রং | Tooltip |
 |---|---|---|---|
@@ -58,7 +59,7 @@
 
 ০ হলে `null` - badge লুকানো।
 
-## ৮.৪ Widget
+## ৯.৪ Widget
 
 | Widget | কোথায় | কী দেখায় |
 |---|---|---|
@@ -69,7 +70,7 @@
 
 Dashboard-এ `->widgets([])` খালি, তাই শুধু discover হওয়া দুটো widget দেখায় (Account / Filament info widget নেই)।
 
-## ৮.৫ Resource-এর page ধরন
+## ৯.৫ Resource-এর page ধরন
 
 | Resource | Pages | নোট |
 |---|---|---|
@@ -77,8 +78,8 @@ Dashboard-এ `->widgets([])` খালি, তাই শুধু discover হ�
 | School | List / Create / Edit | Create-এর পর Edit-এ redirect (`$canCreateAnother = false`) |
 | SchoolInvoice | List / Create / View / Edit | Create ও Edit-এর পর View-এ redirect |
 | ContactMessage | List / View | `canCreate()` false |
-| SmsResponseCode, SmsRechargeRequest, SmsVendorAlert | `Manage*` (একটা পেজ, modal form) | Recharge ও Alert-এ form নেই - শুধু table action |
+| SmsResponseCode, SmsRechargeRequest, SmsVendorAlert, SchoolFaq | `Manage*` (একটা পেজ, modal form) | Recharge ও Alert-এ form নেই - শুধু table action |
 
-## ৮.৬ টেস্ট
+## ৯.৬ টেস্ট
 
 `AdminPanelTest` - guest → login redirect; dashboard, settings, product, content পেজ render; মেসেজ View-এ read হওয়া।

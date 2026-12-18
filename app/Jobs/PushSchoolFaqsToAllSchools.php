@@ -14,7 +14,7 @@ use Throwable;
  * Sends the current FAQ list to every active school after any FAQ is saved
  * or deleted. Only one waits in the queue at a time - it reads the list when
  * it runs, so several quick edits go out in one push. A school that can't
- * be reached is logged and skipped; "সব স্কুলে পাঠান" or the school page's
+ * be reached is logged and skipped; "Sync to schools" or the school page's
  * "Send FAQ" retries it.
  */
 class PushSchoolFaqsToAllSchools implements ShouldBeUniqueUntilProcessing, ShouldQueue

@@ -7,7 +7,7 @@ Written in Bengali, with code identifiers in English.
 NextFusion দুটো জিনিস একসাথে:
 
 1. **কোম্পানির পাবলিক ওয়েবসাইট** - Inertia + React, কনটেন্ট Filament থেকে
-2. **Central app** - স্কুল ম্যানেজমেন্ট সফটওয়্যারের প্রতিটা installation (আলাদা সার্ভার, আলাদা DB) এর সাথে HMAC-signed HTTP দিয়ে কথা বলে: student count, মাসিক ইনভয়েস, SMS rate / vendor / response code / credit, recharge request ও vendor alert
+2. **Central app** - স্কুল ম্যানেজমেন্ট সফটওয়্যারের প্রতিটা installation (আলাদা সার্ভার, আলাদা DB) এর সাথে HMAC-signed HTTP দিয়ে কথা বলে: student count, মাসিক ইনভয়েস, SMS rate / vendor / response code / credit, FAQ, recharge request ও vendor alert
 
 স্কুলের দিকের কোড আলাদা প্রজেক্টে (`school-management`)। সেখানকার `docs/documentation/developer/features/06-sms.md`-এর **Central API** অংশ এই প্রজেক্টের [০.৯](00-architecture.md#০৯-central--school-সংযোগ) অংশের অন্য পিঠ।
 
@@ -25,7 +25,8 @@ NextFusion দুটো জিনিস একসাথে:
 | ৫ | SMS (rate, vendor, response code, recharge, alert) | [features/05-sms.md](features/05-sms.md) |
 | ৬ | Site Settings (`settings` টেবিল) | [features/06-settings.md](features/06-settings.md) |
 | ৭ | Public Website (Inertia React) | [features/07-public-website.md](features/07-public-website.md) |
-| ৮ | Admin প্যানেলের কাঠামো (navigation, widget, badge) | [panels.md](panels.md) |
+| ৮ | School FAQ (সব স্কুলে push, queued job) | [features/08-school-faq.md](features/08-school-faq.md) |
+| ৯ | Admin প্যানেলের কাঠামো (navigation, widget, badge) | [panels.md](panels.md) |
 
 ## প্রতিটা ফিচার ফাইলের কাঠামো
 

@@ -34,6 +34,7 @@
 | ৫ | SMS | প্রতি SMS চার্জ, SMS Vendor, Response Code, রিচার্জ, Vendor Alert | [features/05-sms.md](features/05-sms.md) |
 | ৬ | Site Settings | যোগাযোগের তথ্য, সোশ্যাল লিংক, ইনভয়েসের তথ্য | [features/06-settings.md](features/06-settings.md) |
 | ৭ | Public Website | ওয়েবসাইটের পেজ, ভাষা, যোগাযোগ ফর্ম, লাইভ ডেমো | [features/07-public-website.md](features/07-public-website.md) |
+| ৮ | School FAQ | স্কুলের সফটওয়্যারে দেখানো প্রশ্ন-উত্তর, সব স্কুলে পাঠানো | [features/08-school-faq.md](features/08-school-faq.md) |
 
 ---
 
@@ -43,6 +44,7 @@
 - **ওয়েবসাইটের লেখা বদলাবেন:** [Website Content](features/01-website-content.md) ও [Site Settings](features/06-settings.md)।
 - **নতুন স্কুল চালু করবেন:** [School Management](features/03-schools.md), তারপর [SMS](features/05-sms.md)।
 - **মাসের বিল করবেন:** [School Invoices](features/04-school-invoices.md)।
+- **স্কুলের FAQ লিখবেন:** [School FAQ](features/08-school-faq.md)।
 
 ## নির্দেশিকায় ব্যবহৃত চিহ্ন
 
