@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Schools\Pages;
 
 use App\Filament\Resources\Schools\Actions\PullStudentReportAction;
+use App\Filament\Resources\Schools\Actions\PushFaqsAction;
 use App\Filament\Resources\Schools\Actions\PushSmsRateAction;
 use App\Filament\Resources\Schools\Actions\PushSmsResponseCodesAction;
 use App\Filament\Resources\Schools\Actions\PushSmsVendorsAction;
@@ -47,6 +48,7 @@ class EditSchool extends EditRecord
             PushSmsRateAction::make(),
             PushSmsVendorsAction::make(),
             PushSmsResponseCodesAction::make(),
+            PushFaqsAction::make(),
             RegenerateSecretAction::make(),
             DeleteAction::make(),
         ];

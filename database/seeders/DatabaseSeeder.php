@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             SiteContentSeeder::class,
             SmsResponseCodeSeeder::class,
+            SchoolFaqSeeder::class,
         ]);
     }
 
