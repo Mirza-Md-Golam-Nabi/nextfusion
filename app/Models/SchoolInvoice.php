@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use LogicException;
 
 /**
@@ -43,6 +44,7 @@ class SchoolInvoice extends Model
         'discount_amount',
         'vat_percent',
         'notes',
+        'invoice_signature_id',
     ];
 
     protected $attributes = [
@@ -80,6 +82,10 @@ class SchoolInvoice extends Model
     {
         static::saving(function (SchoolInvoice $invoice): void {
             $invoice->applyTotals();
+
+            if ($invoice->isDirty('invoice_signature_id')) {
+                $invoice->copySignature();
+            }
         });
     }
 
@@ -97,6 +103,14 @@ class SchoolInvoice extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SchoolInvoicePayment::class)->orderBy('paid_on')->orderBy('id');
+    }
+
+    /**
+     * The chosen signature, still found after it is deleted from the list.
+     */
+    public function signature(): BelongsTo
+    {
+        return $this->belongsTo(InvoiceSignature::class, 'invoice_signature_id')->withTrashed();
     }
 
     // Scopes
@@ -280,6 +294,34 @@ class SchoolInvoice extends Model
         $nextSequence = $lastNumber === null ? 1 : ((int) substr($lastNumber, strlen($seriesPrefix))) + 1;
 
         return $seriesPrefix.str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Copies the chosen signature onto the invoice, so what is printed stays
+     * the same when the signature is later changed or deleted.
+     */
+    public function copySignature(): void
+    {
+        $signature = $this->signature()->first();
+
+        $this->signatory_name = $signature?->name;
+        $this->signatory_designation = $signature?->designation;
+        $this->signature_image = $signature?->image;
+    }
+
+    /**
+     * The signature image embedded for printing — the file itself is private.
+     * Null when there is none, which leaves a blank line to sign by hand.
+     */
+    public function signatureImageDataUri(): ?string
+    {
+        $disk = Storage::disk(InvoiceSignature::IMAGE_DISK);
+
+        if ($this->signature_image === null || ! $disk->exists($this->signature_image)) {
+            return null;
+        }
+
+        return 'data:'.$disk->mimeType($this->signature_image).';base64,'.base64_encode($disk->get($this->signature_image));
     }
 
     public function isCustom(): bool

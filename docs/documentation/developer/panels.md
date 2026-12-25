@@ -46,6 +46,7 @@
 | Content | Team | `TeamMemberResource` | 3 | `team-members` |
 | Inbox | Messages | `ContactMessageResource` | - | `contact-messages` |
 | Settings | Site settings | `Pages\Settings` | - | `settings` |
+| Settings | Authorized signatures | `InvoiceSignatureResource` | 1 | `authorized-signatures` |
 
 তিনটা resource-এর sort 3 - একই sort-এর মধ্যে ক্রম Filament-এর নিজের নিয়মে।
 
@@ -81,7 +82,7 @@ Dashboard-এ `->widgets([])` খালি, তাই শুধু discover হ�
 | School | List / Create / Edit | Create-এর পর Edit-এ redirect (`$canCreateAnother = false`) |
 | SchoolInvoice, CustomInvoice | List / Create / View / Edit | Create ও Edit-এর পর View-এ redirect; কাস্টমের page-গুলো স্কুলের page extend করে |
 | ContactMessage | List / View | `canCreate()` false |
-| SmsResponseCode, SmsRechargeRequest, SmsVendorAlert, SchoolFaq | `Manage*` (একটা পেজ, modal form) | Recharge ও Alert-এ form নেই - শুধু table action |
+| SmsResponseCode, SmsRechargeRequest, SmsVendorAlert, SchoolFaq, InvoiceSignature | `Manage*` (একটা পেজ, modal form) | Recharge ও Alert-এ form নেই - শুধু table action |
 
 ## ৯.৬ টেস্ট
 

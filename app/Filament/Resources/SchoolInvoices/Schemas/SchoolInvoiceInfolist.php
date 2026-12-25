@@ -135,6 +135,10 @@ class SchoolInvoiceInfolist
                                     ->label('Issued at')
                                     ->dateTime('d M Y, h:i A')
                                     ->placeholder('Not issued yet'),
+                                TextEntry::make('signatory_name')
+                                    ->label('Authorized signature')
+                                    ->belowContent(fn (SchoolInvoice $record): ?string => $record->signatory_designation)
+                                    ->placeholder('Sign by hand'),
                             ]),
                     ]),
             ]);

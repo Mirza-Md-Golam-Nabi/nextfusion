@@ -23,6 +23,7 @@ class CustomInvoiceForm
                     ->schema([
                         ...SchoolInvoiceForm::dateFields(),
                         ...SchoolInvoiceForm::billingPeriodFields(),
+                        SchoolInvoiceForm::signatureField(),
                     ]),
 
                 SchoolInvoiceForm::billToSection(

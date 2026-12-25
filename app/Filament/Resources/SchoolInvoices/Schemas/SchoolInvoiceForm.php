@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SchoolInvoices\Schemas;
 
 use App\Enums\InvoiceItemType;
+use App\Models\InvoiceSignature;
 use App\Models\School;
 use App\Models\SchoolInvoice;
 use App\Services\Invoice\CreateMonthlyInvoiceService;
@@ -71,6 +72,9 @@ class SchoolInvoiceForm
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
 
                         ...self::dateFields(),
+
+                        self::signatureField()
+                            ->columnSpan(['default' => 1, 'sm' => 2]),
                     ]),
 
                 self::billToSection(
@@ -110,6 +114,21 @@ class SchoolInvoiceForm
                 ->native(false)
                 ->displayFormat('d M Y'),
         ];
+    }
+
+    /**
+     * Whose signature is printed. Starts on the default one; left empty, the
+     * invoice prints a blank line to sign by hand.
+     */
+    public static function signatureField(): Select
+    {
+        return Select::make('invoice_signature_id')
+            ->label('Authorized signature')
+            ->options(fn (?SchoolInvoice $record): array => InvoiceSignature::options($record?->invoice_signature_id))
+            ->default(fn (): ?int => InvoiceSignature::defaultId())
+            ->placeholder('No signature - sign by hand')
+            ->native(false)
+            ->helperText('ইনভয়েসের নিচে এই সিগনেচার, নাম ও পদবি ছাপা হবে। নতুন সিগনেচার যোগ করতে: Settings → Authorized signatures।');
     }
 
     /**

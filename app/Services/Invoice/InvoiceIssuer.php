@@ -18,8 +18,6 @@ final readonly class InvoiceIssuer
         public ?string $website,
         public ?string $bin,
         public ?string $paymentInstructions,
-        public ?string $signatoryName,
-        public string $signatoryTitle,
     ) {}
 
     public static function fromSettings(): self
@@ -32,8 +30,6 @@ final readonly class InvoiceIssuer
             website: parse_url((string) config('app.url'), PHP_URL_HOST) ?: null,
             bin: Setting::get('invoice_bin'),
             paymentInstructions: Setting::get('invoice_payment_instructions'),
-            signatoryName: Setting::get('invoice_signatory_name'),
-            signatoryTitle: Setting::get('invoice_signatory_title') ?: 'Authorized Signatory',
         );
     }
 }

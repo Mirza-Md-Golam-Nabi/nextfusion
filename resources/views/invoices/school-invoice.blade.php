@@ -7,6 +7,8 @@
     /** @var string $backUrl */
     $money = fn ($amount): string => number_format((float) $amount, 2);
     $balanceDue = $invoice->isCancelled() ? '0.00' : $invoice->balanceDue();
+    $signatureImage = $invoice->signatureImageDataUri();
+    $signatoryTitle = $invoice->signatory_designation ?? 'Authorized Signatory';
     $stamp = match (true) {
         $invoice->status === InvoiceStatus::Paid => ['label' => 'Paid', 'class' => 'stamp--paid'],
         $invoice->isCancelled() => ['label' => 'Cancelled', 'class' => 'stamp--cancelled'],
@@ -260,7 +262,9 @@
         .signoff { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 6mm; }
         .signoff__note { max-width: 95mm; color: var(--muted); font-size: 10.5px; }
         .signature { width: 62mm; text-align: center; }
-        .signature__line { height: 12mm; border-bottom: 1px solid var(--ink); }
+        .signature__line { display: flex; align-items: flex-end; justify-content: center; height: 12mm; border-bottom: 1px solid var(--ink); }
+        .signature__line--signed { height: 16mm; }
+        .signature__line img { max-width: 100%; max-height: 14mm; margin-bottom: 1mm; object-fit: contain; mix-blend-mode: multiply; }
         .signature strong { display: block; margin-top: 5px; color: var(--ink); }
 
         .footer {
@@ -527,10 +531,14 @@
                     This invoice was generated electronically by {{ $issuer->name }}.
                 </p>
                 <div class="signature">
-                    <div class="signature__line"></div>
-                    <strong>{{ $issuer->signatoryName ?? $issuer->signatoryTitle }}</strong>
-                    @if ($issuer->signatoryName)
-                        <span class="muted">{{ $issuer->signatoryTitle }}</span>
+                    <div @class(['signature__line', 'signature__line--signed' => $signatureImage])>
+                        @if ($signatureImage)
+                            <img src="{{ $signatureImage }}" alt="Signature">
+                        @endif
+                    </div>
+                    <strong>{{ $invoice->signatory_name ?? $signatoryTitle }}</strong>
+                    @if ($invoice->signatory_name)
+                        <span class="muted">{{ $signatoryTitle }}</span>
                     @endif
                 </div>
             </section>

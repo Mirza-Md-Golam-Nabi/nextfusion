@@ -74,13 +74,11 @@
 | Default VAT (%) | নতুন ইনভয়েসের VAT (০-১০০) | ০ |
 | Payment instructions | ব্যাংক অ্যাকাউন্ট, bKash / Nagad নম্বর ইত্যাদি - প্রতিটা ইনভয়েসে ছাপা হয় | ছাপা হয় না |
 | Default notes for new invoices | নতুন ইনভয়েসের Notes ঘরে আগে থেকে বসে | খালি |
-| Authorized signatory name | ইনভয়েসের নিচে স্বাক্ষরের জায়গায় নাম | স্বাক্ষরের নাম থাকে না |
-| Signatory designation | স্বাক্ষরকারীর পদবি | Authorized Signatory |
 
 **মনে রাখুন:**
 
 - **Payment due in**, **Default VAT** ও **Default notes** শুধু **নতুন** ইনভয়েসে বসে। আগের ইনভয়েস বদলায় না।
-- কোম্পানির নাম, ঠিকানা, BIN, Payment instructions ও স্বাক্ষরকারী প্রিন্ট করার সময় এখান থেকে নেওয়া হয়। তাই এগুলো বদলালে **পুরনো ইনভয়েস আবার প্রিন্ট করলেও নতুন তথ্য** দেখাবে।
+- কোম্পানির নাম, ঠিকানা, BIN ও Payment instructions প্রিন্ট করার সময় এখান থেকে নেওয়া হয়। তাই এগুলো বদলালে **পুরনো ইনভয়েস আবার প্রিন্ট করলেও নতুন তথ্য** দেখাবে।
 - **Invoice number prefix** বদলালে নতুন উপসর্গের নম্বর আবার ০০০১ থেকে শুরু হয়। বছরের মাঝখানে বদলাবেন না।
 
 বিস্তারিত: [School Invoices](04-school-invoices.md)।
@@ -89,6 +87,7 @@
 
 | বিষয় | কোথায় বদলাবেন |
 |---|---|
+| ইনভয়েসের সিগনেচার | Settings → Authorized signatures ([৪.১৪](04-school-invoices.md#৪১৪-authorized-signatures---সিগনেচারের-তালিকা)) |
 | ওয়েবসাইটের নাম (NextFusion) | ডেভেলপার |
 | সফটওয়্যার, প্রাইসিং, ব্লগ, টিম, রিভিউ | [Website Content](01-website-content.md) |
 | স্কুলের প্রতি SMS ও প্রতি student চার্জ | [School Management](03-schools.md) |

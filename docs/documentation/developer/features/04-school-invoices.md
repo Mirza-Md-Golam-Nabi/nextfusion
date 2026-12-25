@@ -16,6 +16,7 @@
 - [৪.১০ টেস্ট](#৪১০-টেস্ট)
 - [৪.১১ জানা সমস্যা ও সতর্কতা](#৪১১-জানা-সমস্যা-ও-সতর্কতা)
 - [৪.১২ Custom Invoices](#৪১২-custom-invoices)
+- [৪.১৩ Authorized signatures](#৪১৩-authorized-signatures)
 
 ---
 
@@ -30,7 +31,8 @@
 | Models | `SchoolInvoice`, `SchoolInvoiceItem`, `SchoolInvoicePayment` |
 | Enums | `InvoiceStatus`, `InvoiceItemType`, `PaymentMethod` |
 | Custom invoice resource | `app/Filament/Resources/CustomInvoices/` - `CustomInvoiceResource` (extends `SchoolInvoiceResource`), `Schemas/CustomInvoiceForm`, `Tables/CustomInvoicesTable`, `Pages/{List, Create, View, Edit}CustomInvoice`, `Widgets/CustomInvoiceStatsOverview` - [৪.১২](#৪১২-custom-invoices) |
-| Test | `SchoolInvoiceTest`, `CustomInvoiceTest`, `Unit/AmountInWordsTest` |
+| Signature resource | `app/Filament/Resources/InvoiceSignatures/` - `InvoiceSignatureResource`, `Pages/ManageInvoiceSignatures`; model `InvoiceSignature` - [৪.১৩](#৪১৩-authorized-signatures) |
+| Test | `SchoolInvoiceTest`, `CustomInvoiceTest`, `InvoiceSignatureTest`, `Unit/AmountInWordsTest` |
 
 ## ৪.২ Database টেবিল
 
@@ -47,6 +49,8 @@
 | `bill_to_name`, `bill_to_contact_person`, `bill_to_phone`, `bill_to_email`, `bill_to_address` | তৈরির সময়ের snapshot |
 | `subtotal`, `discount_amount`, `vat_percent`, `vat_amount`, `total`, `amount_paid` | decimal; `subtotal` / `vat_amount` / `total` / `amount_paid` সবসময় হিসাব করা |
 | `notes` | ছাপা হয় |
+| `invoice_signature_id` | nullable, `invoice_signatures`, nullOnDelete - বাছাই করা সিগনেচার |
+| `signatory_name`, `signatory_designation`, `signature_image` | nullable - বাছাই করা সিগনেচারের snapshot, প্রিন্টে এগুলোই ব্যবহার হয় ([৪.১৩](#৪১৩-authorized-signatures)) |
 | `issued_at`, `cancelled_at`, `cancellation_reason` | |
 
 Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique নয়)।
@@ -90,13 +94,13 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ## ৪.৪ মাসিক ইনভয়েস তৈরি
 
-`CreateMonthlyInvoiceService::handle(School, $year, $month)` - `RuntimeException` (বাংলা বার্তা) যখন:
+`CreateMonthlyInvoiceService::handle(School, $year, $month, ?int $signatureId = null)` - `RuntimeException` (বাংলা বার্তা) যখন:
 
 - `rate_per_student` null
 - `hasInvoiceFor()` - সেই মাসের **cancelled নয়** এমন ইনভয়েস আছে
 - `reportFor($year, $month)` null
 
-নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`) + `headcountFeeItems()`-এর লাইনগুলো।
+নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`, `invoice_signature_id` = `$signatureId`) + `headcountFeeItems()`-এর লাইনগুলো।
 
 **মাথাপিছু লাইন** (`headcountFeeItems($year, $month, $report, $rate)`):
 
@@ -111,9 +115,9 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 - description `School Management Software - monthly service fee for {students|teachers|staff} (F Y)` (কোডে em dash); `sort` 0 / 1 / 2।
 - `headcountFeeItem($type, ...)` একটা লাইন বানায় (count null → quantity null); `reportedHeadcounts(?$report)` type value → count (null = জানা নেই) - ফর্মও এই দুটো ব্যবহার করে।
 
-`GenerateMonthlyInvoicesService::handle($year, $month)` - সব active স্কুলে লুপ, `['created' => int, 'skipped' => list<string>]`।
+`GenerateMonthlyInvoicesService::handle($year, $month, ?int $signatureId = null)` - সব active স্কুলে লুপ, `['created' => int, 'skipped' => list<string>]`।
 
-`GenerateMonthlyInvoicesAction` - ডিফল্ট আগের মাস (`subMonthNoOverflow`), বছর পরের বছর থেকে ৩ বছর আগে; skipped বার্তা `Str::limit(600)`; skipped থাকলে persistent।
+`GenerateMonthlyInvoicesAction` - ডিফল্ট আগের মাস (`subMonthNoOverflow`), বছর পরের বছর থেকে ৩ বছর আগে; `SchoolInvoiceForm::signatureField()` (ডিফল্ট `InvoiceSignature::defaultId()`) - সব draft-এ একই সিগনেচার; skipped বার্তা `Str::limit(600)`; skipped থাকলে persistent।
 
 ## ৪.৫ ফর্ম (নিজে তৈরি)
 
@@ -129,6 +133,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
   - আগের তিন ধরনের লাইন (`isHeadcountFee()`) সরিয়ে, খালি লাইন বাদ দিয়ে, নতুন লাইনগুলো সবার আগে (`Str::uuid()` key); সংখ্যা ও দাম admin বদলাতে পারেন
 - `items` Repeater `->relationship()`, `orderColumn('sort')`, `minItems(1)`; `type` বদলালে `unit = defaultUnit()` (enum instance বা string দুটোই সামলায়)
 - `due_date` `afterOrEqual('issue_date')`
+- `signatureField()` - `invoice_signature_id` Select, দুই ফর্মে ও `GenerateMonthlyInvoicesAction`-এ ([৪.১৩](#৪১৩-authorized-signatures))
 - `billingPeriodFields()` (শুধু `CustomInvoiceForm`) - `period_start` / `period_end`, `requiredWith` একে অপরের, `period_end` `afterOrEqual('period_start')`
 - Summary-তে ঘরের ক্রম: `vat_percent`, `discount_amount`; preview Subtotal, VAT, Subtotal + VAT, Discount, Total payable
 - `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` Setting থেকে; create ও edit-এর পর View-এ redirect
@@ -163,7 +168,8 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 `PrintSchoolInvoiceController` - items ও payments load, `InvoiceIssuer::fromSettings()`, `AmountInWords::taka($invoice->total)`।
 
-- `InvoiceIssuer` - name (`invoice_company_name` → `site_name` → `app.name`), address (`invoice_company_address` → `Setting::translated('address', 'en')`), phone / email (contact), website (`APP_URL` host), BIN, payment instructions, signatory name / title (ডিফল্ট `Authorized Signatory`)। প্রিন্টের সময় পড়া হয়, তাই পুরনো ইনভয়েসেও নতুন তথ্য দেখায়।
+- `InvoiceIssuer` - name (`invoice_company_name` → `site_name` → `app.name`), address (`invoice_company_address` → `Setting::translated('address', 'en')`), phone / email (contact), website (`APP_URL` host), BIN, payment instructions। প্রিন্টের সময় পড়া হয়, তাই পুরনো ইনভয়েসেও নতুন তথ্য দেখায়।
+- সিগনেচার - `InvoiceIssuer` থেকে নয়, ইনভয়েসের নিজের snapshot থেকে ([৪.১৩](#৪১৩-authorized-signatures))।
 - `AmountInWords::taka()` - পয়সায় রূপান্তর, Crore / Lakh / Thousand / Hundred, `... Taka [and ... Paisa] Only`।
 - Blade: Draft → `DRAFT` watermark; stamp Paid / Cancelled / Overdue; totals-এর ক্রম Subtotal → VAT → Subtotal + VAT (VAT ও discount দুটোই > 0 হলে) → Discount → Total; discount / VAT / paid row শুধু > 0; payment history; `window.print()` বাটন।
 
@@ -175,7 +181,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 ## ৪.১০ টেস্ট
 
-`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, subtotal-এ VAT তারপর subtotal + VAT থেকে discount, discount cap; issued ইনভয়েস আবার সেভ (payment) হলে amounts বদলায় না; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `CustomInvoiceTest` - স্কুল ও মাস ছাড়া billing period-সহ draft (discount-সহ), period-এর দুই তারিখ বাধ্যতামূলক ও শেষ ≥ শুরু, প্রিন্টে Subtotal → VAT → Subtotal + VAT → Discount → Total ক্রম, client name ও item বাধ্যতামূলক, মাথাপিছু type নেই, দুই তালিকা আলাদা ও অন্য resource-এর URL-এ 404, একই নম্বর ধারা, issue-এর পর edit 403, payment ও cancel, প্রিন্টে client, billing period ও Back লিংক। `Unit/AmountInWordsTest` - লাখ-কোটি।
+`SchoolInvoiceTest` - রিপোর্ট × rate থেকে draft; teacher / staff আলাদা লাইনে student rate-এ; 0 বা null teacher / staff লাইন বাদ; ফর্মে তিন লাইন বসা ও admin-এর বদলানো সংখ্যা সেভ; teacher / staff সংখ্যা না থাকলে ফাঁকা quantity ও warning; দ্বিতীয়বার / রিপোর্ট নেই / rate নেই বাতিল; cancel-এ মাস মুক্ত; অন্য বিল, subtotal-এ VAT তারপর subtotal + VAT থেকে discount, discount cap; issued ইনভয়েস আবার সেভ (payment) হলে amounts বদলায় না; issue-তেই নম্বর ও ক্রম; item ছাড়া issue নয়; আংশিক / পূর্ণ পেমেন্ট ও পেমেন্ট মুছলে ফিরে যাওয়া; প্রিন্ট guest থেকে লুকানো। `CustomInvoiceTest` - স্কুল ও মাস ছাড়া billing period-সহ draft (discount-সহ), period-এর দুই তারিখ বাধ্যতামূলক ও শেষ ≥ শুরু, প্রিন্টে Subtotal → VAT → Subtotal + VAT → Discount → Total ক্রম, client name ও item বাধ্যতামূলক, মাথাপিছু type নেই, দুই তালিকা আলাদা ও অন্য resource-এর URL-এ 404, একই নম্বর ধারা, issue-এর পর edit 403, payment ও cancel, প্রিন্টে client, billing period ও Back লিংক। `InvoiceSignatureTest` - private disk-এ ছবিসহ যোগ, ভুল ধরনের ফাইল বাতিল, একটাই default ও inactive default নয়, নতুন ইনভয়েসে default বাছাই ও অন্যটা বেছে সেভ ও প্রিন্ট, inactive / মোছা সিগনেচার না দেখানো, Generate monthly-তে সব draft-এ, সিগনেচার বদলালে বা মুছলেও ইনভয়েস একই, draft সেভ করলে হালনাগাদ, সিগনেচার বা ফাইল না থাকলে ফাঁকা দাগ, Site settings থেকে migration। `Unit/AmountInWordsTest` - লাখ-কোটি।
 
 ## ৪.১১ জানা সমস্যা ও সতর্কতা
 
@@ -203,3 +209,26 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 | `CancelInvoiceAction` | কাস্টম ইনভয়েসে modal বার্তায় "এই মাসের" অংশ নেই |
 | প্রিন্ট | একই route `school-invoices.print`; `PrintSchoolInvoiceController` `backUrl` পাঠায় - `isCustom()` অনুযায়ী `CustomInvoiceResource` বা `SchoolInvoiceResource`-এর view |
 | Factory | `SchoolInvoiceFactory::custom()` - `school_id`, `billing_year`, `billing_month` null; `issued()` state item ছাড়া ব্যর্থ হয়, তাই টেস্টে আগে item যোগ করে `issue()` |
+
+## ৪.১৩ Authorized signatures
+
+ইনভয়েসে সই করতে পারেন এমন ব্যক্তিদের তালিকা; প্রতিটা ইনভয়েসে (স্কুল ও কাস্টম) এর একটা বাছাই হয়।
+
+`invoice_signatures`: `name`, `designation` (nullable), `image` (nullable, path), `is_default`, `is_active`, timestamps, `deleted_at` (soft delete)।
+
+| অংশ | কাজ |
+|---|---|
+| `InvoiceSignatureResource` | group Settings, label Authorized signatures, slug `authorized-signatures`, sort 1, একটা `ManageInvoiceSignatures` পেজ (modal form) |
+| ছবি | `IMAGE_DISK = local` (private), ফোল্ডার `invoice-signatures`; PNG / JPG / WebP, max 2 MB। Public disk-এ নয়, কারণ লিংক পেলে যে কেউ সিগনেচার কপি করতে পারত |
+| `InvoiceSignature::booted()` | inactive হলে `is_default = false`; একটা default হলে বাকিগুলোর default বাদ |
+| `defaultId()` | active default-এর id বা null |
+| `options(?int $currentId)` | active সিগনেচার + ইনভয়েসে আগে থেকে থাকা সিগনেচার (inactive বা মোছা হলেও) |
+| `SchoolInvoice` `saving` | `invoice_signature_id` dirty হলে `copySignature()` - নাম, পদবি ও ছবির path ইনভয়েসে কপি |
+| `EditSchoolInvoice::beforeSave()` | draft সেভ করলে `copySignature()` আবার চলে - পরে আপলোড করা ছবি draft-এ আসে |
+| `SchoolInvoice::signatureImageDataUri()` | private ছবি base64 data URI হিসেবে প্রিন্ট পেজে; ছবি বা ফাইল না থাকলে null (ফাঁকা দাগ) |
+| প্রিন্ট | `signatory_name` ও `signatory_designation`; পদবি না থাকলে `Authorized Signatory` |
+| Factory | `InvoiceSignatureFactory` - `default()`, `inactive()` |
+
+**Migration:** `2026_12_25_060001_create_invoice_signatures_table` ও `2026_12_25_060002_add_signature_to_school_invoices_table`। দ্বিতীয়টা Site settings-এর পুরনো `invoice_signatory_name` / `invoice_signatory_title` থেকে একটা default সিগনেচার (ছবি ছাড়া) বানায়, আগের সব ইনভয়েসে নাম ও পদবি কপি করে, তারপর key দুটো মোছে।
+
+**মনে রাখুন:** সিগনেচারের ছবি বদলালে বা সিগনেচার মুছলেও আগের ছবির ফাইল disk-এ থেকে যায় - পুরনো ইনভয়েসের snapshot সেই path ব্যবহার করে। তাই `storage/app/private/invoice-signatures` পরিষ্কার করবেন না, এবং backup-এ রাখুন।

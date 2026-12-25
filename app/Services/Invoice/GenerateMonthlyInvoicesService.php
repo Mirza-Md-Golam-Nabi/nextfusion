@@ -16,14 +16,14 @@ class GenerateMonthlyInvoicesService
     /**
      * @return array{created: int, skipped: list<string>}
      */
-    public function handle(int $year, int $month): array
+    public function handle(int $year, int $month, ?int $signatureId = null): array
     {
         $created = 0;
         $skipped = [];
 
-        School::query()->active()->orderBy('name')->each(function (School $school) use ($year, $month, &$created, &$skipped): void {
+        School::query()->active()->orderBy('name')->each(function (School $school) use ($year, $month, $signatureId, &$created, &$skipped): void {
             try {
-                $this->createMonthlyInvoice->handle($school, $year, $month);
+                $this->createMonthlyInvoice->handle($school, $year, $month, $signatureId);
                 $created++;
             } catch (RuntimeException $exception) {
                 $skipped[] = $exception->getMessage();

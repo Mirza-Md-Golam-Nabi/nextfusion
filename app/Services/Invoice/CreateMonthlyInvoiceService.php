@@ -22,9 +22,11 @@ class CreateMonthlyInvoiceService
     public const DEFAULT_DUE_DAYS = 10;
 
     /**
+     * @param  ?int  $signatureId  the authorized signature to print, or null for a blank line
+     *
      * @throws RuntimeException when the school cannot be billed for that month
      */
-    public function handle(School $school, int $year, int $month): SchoolInvoice
+    public function handle(School $school, int $year, int $month, ?int $signatureId = null): SchoolInvoice
     {
         if ($school->rate_per_student === null) {
             throw new RuntimeException("{$school->name}-এর প্রতি student চার্জ ঠিক করা নেই।");
@@ -40,7 +42,7 @@ class CreateMonthlyInvoiceService
             throw new RuntimeException("{$school->name} ".self::monthLabel($year, $month).'-এর student সংখ্যা এখনো পাঠায়নি।');
         }
 
-        return DB::transaction(function () use ($school, $year, $month, $report): SchoolInvoice {
+        return DB::transaction(function () use ($school, $year, $month, $report, $signatureId): SchoolInvoice {
             $invoice = $school->invoices()->create([
                 ...self::billToFor($school),
                 ...self::defaultDates(),
@@ -48,6 +50,7 @@ class CreateMonthlyInvoiceService
                 'billing_month' => $month,
                 'vat_percent' => (float) (Setting::get('invoice_vat_percent') ?: 0),
                 'notes' => Setting::get('invoice_default_notes'),
+                'invoice_signature_id' => $signatureId,
             ]);
 
             $invoice->items()->createMany(self::headcountFeeItems($year, $month, $report, (string) $school->rate_per_student));

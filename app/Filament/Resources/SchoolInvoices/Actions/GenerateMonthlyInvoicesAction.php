@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\SchoolInvoices\Actions;
 
+use App\Filament\Resources\SchoolInvoices\Schemas\SchoolInvoiceForm;
+use App\Models\InvoiceSignature;
 use App\Services\Invoice\GenerateMonthlyInvoicesService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -28,6 +30,7 @@ class GenerateMonthlyInvoicesAction
             ->fillForm(fn (): array => [
                 'month' => now()->subMonthNoOverflow()->month,
                 'year' => now()->subMonthNoOverflow()->year,
+                'invoice_signature_id' => InvoiceSignature::defaultId(),
             ])
             ->schema([
                 Grid::make(2)
@@ -39,10 +42,16 @@ class GenerateMonthlyInvoicesAction
                             ->options(collect(range(now()->year + 1, now()->year - 3))->mapWithKeys(fn (int $year): array => [$year => (string) $year]))
                             ->required(),
                     ]),
+                SchoolInvoiceForm::signatureField()
+                    ->helperText('সবগুলো ইনভয়েসে এই সিগনেচার বসবে। পরে কোনো Draft-এ আলাদা করে বদলানো যাবে।'),
             ])
             ->modalSubmitActionLabel('Generate drafts')
             ->action(function (array $data): void {
-                $result = app(GenerateMonthlyInvoicesService::class)->handle((int) $data['year'], (int) $data['month']);
+                $result = app(GenerateMonthlyInvoicesService::class)->handle(
+                    (int) $data['year'],
+                    (int) $data['month'],
+                    filled($data['invoice_signature_id'] ?? null) ? (int) $data['invoice_signature_id'] : null,
+                );
 
                 $skipped = $result['skipped'];
 

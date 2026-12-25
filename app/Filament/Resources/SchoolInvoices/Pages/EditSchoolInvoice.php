@@ -21,6 +21,17 @@ class EditSchoolInvoice extends EditRecord
         return 'Edit '.$this->getRecord()->display_number;
     }
 
+    /**
+     * Saving a draft brings its signature up to date, e.g. with an image that
+     * was uploaded after the draft was made.
+     */
+    protected function beforeSave(): void
+    {
+        if ($this->getRecord()->invoice_signature_id !== null) {
+            $this->getRecord()->copySignature();
+        }
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);

@@ -59,7 +59,6 @@
 | `invoice_vat_percent` | 0-100 | মাসিক ও নতুন ইনভয়েসের `vat_percent` |
 | `invoice_payment_instructions` | text | `InvoiceIssuer` |
 | `invoice_default_notes` | text | মাসিক ও নতুন ইনভয়েসের `notes` |
-| `invoice_signatory_name`, `invoice_signatory_title` | string | `InvoiceIssuer` (title ডিফল্ট `Authorized Signatory`) |
 
 পেজে নেই কিন্তু ব্যবহার হয়: `site_name` (seeder `NextFusion` বসায়; `site.name` ও `InvoiceIssuer`)।
 
@@ -78,4 +77,5 @@
 
 - Cache `rememberForever` - DB-তে সরাসরি (tinker / SQL) বদলালে `php artisan cache:clear` বা `Cache::forget('site-settings')` লাগবে।
 - `site_name` প্যানেল থেকে বদলানো যায় না।
+- ইনভয়েসের স্বাক্ষরকারী Setting নয় - আলাদা `invoice_signatures` টেবিল ([৪.১৩](04-school-invoices.md#৪১৩-authorized-signatures))।
 - ইনভয়েসের কোম্পানি তথ্য প্রিন্টের সময় পড়া হয় - বদলালে পুরনো ইনভয়েসের প্রিন্টও বদলায়।

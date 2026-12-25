@@ -82,6 +82,7 @@
 | Content | Team | টিমের সদস্য | [Website Content](../features/01-website-content.md#১৪-team---টিমের-সদস্য) |
 | Inbox | Messages | যোগাযোগ ফর্মের মেসেজ | [Contact Messages](../features/02-contact-messages.md) |
 | Settings | Site settings | যোগাযোগের তথ্য, সোশ্যাল লিংক, ইনভয়েসের তথ্য | [Site Settings](../features/06-settings.md) |
+| Settings | Authorized signatures | ইনভয়েসে সই করা ব্যক্তিদের সিগনেচার | [Authorized signatures](../features/04-school-invoices.md#৪১৪-authorized-signatures---সিগনেচারের-তালিকা) |
 
 ## ক.৫ নতুন স্কুল চালু করার চেকলিস্ট
 

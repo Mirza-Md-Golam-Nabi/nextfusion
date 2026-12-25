@@ -44,7 +44,7 @@ class Settings extends Page
         'site_tagline', 'contact_email', 'contact_phone', 'whatsapp_number', 'address', 'office_hours',
         'facebook_url', 'youtube_url', 'linkedin_url', 'map_embed_url',
         'invoice_company_name', 'invoice_company_address', 'invoice_bin', 'invoice_number_prefix', 'invoice_due_days',
-        'invoice_vat_percent', 'invoice_payment_instructions', 'invoice_default_notes', 'invoice_signatory_name', 'invoice_signatory_title',
+        'invoice_vat_percent', 'invoice_payment_instructions', 'invoice_default_notes',
     ];
 
     /**
@@ -143,14 +143,6 @@ class Settings extends Page
                         Textarea::make('invoice_default_notes')
                             ->label('Default notes for new invoices')
                             ->rows(2),
-                        Grid::make(['default' => 1, 'md' => 2])
-                            ->schema([
-                                TextInput::make('invoice_signatory_name')
-                                    ->label('Authorized signatory name'),
-                                TextInput::make('invoice_signatory_title')
-                                    ->label('Signatory designation')
-                                    ->placeholder('Accounts Manager'),
-                            ]),
                     ]),
             ]);
     }
