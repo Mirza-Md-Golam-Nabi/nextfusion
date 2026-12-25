@@ -13,9 +13,9 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -91,16 +91,16 @@ class InvoiceSignatureResource extends Resource
                     ->weight('bold'),
                 TextColumn::make('designation')
                     ->placeholder('-'),
-                IconColumn::make('is_default')
+                ToggleColumn::make('is_default')
                     ->label('Default')
-                    ->boolean(),
-                IconColumn::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
+                    ->disabled(fn (InvoiceSignature $record): bool => ! $record->is_active),
+                ToggleColumn::make('is_active')
+                    ->label('Active'),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()->iconButton(),
                 DeleteAction::make()
+                    ->iconButton()
                     ->modalDescription('নতুন ইনভয়েসে আর বাছাই করা যাবে না। এই সিগনেচার দিয়ে আগে তৈরি ইনভয়েস বদলাবে না।'),
             ]);
     }

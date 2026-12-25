@@ -95,6 +95,34 @@ it('keeps only one default, and never an inactive one', function () {
         ->and(InvoiceSignature::defaultId())->toBeNull();
 });
 
+it('switches the default from the table, turning the previous one off', function () {
+    $first = InvoiceSignature::factory()->default()->create();
+    $second = InvoiceSignature::factory()->create();
+
+    $table = Livewire::test(ManageInvoiceSignatures::class)
+        ->call('updateTableColumnState', 'is_default', (string) $second->id, true)
+        ->assertTableColumnStateSet('is_default', false, $first)
+        ->assertTableColumnStateSet('is_default', true, $second);
+
+    expect(InvoiceSignature::defaultId())->toBe($second->id);
+
+    $table->call('updateTableColumnState', 'is_default', (string) $second->id, false);
+
+    expect(InvoiceSignature::defaultId())->toBeNull();
+});
+
+it('turns a signature off from the table, and will not make it default while it is off', function () {
+    $signature = InvoiceSignature::factory()->default()->create();
+
+    Livewire::test(ManageInvoiceSignatures::class)
+        ->call('updateTableColumnState', 'is_active', (string) $signature->id, false)
+        ->assertTableColumnStateSet('is_default', false, $signature)
+        ->call('updateTableColumnState', 'is_default', (string) $signature->id, true);
+
+    expect($signature->refresh()->is_active)->toBeFalse()
+        ->and($signature->is_default)->toBeFalse();
+});
+
 it('starts a new invoice on the default signature and saves the one chosen instead', function () {
     $default = InvoiceSignature::factory()->default()->create();
     $chosen = signatureWithImage(['name' => 'Rahima Begum', 'designation' => 'Accounts Manager']);
