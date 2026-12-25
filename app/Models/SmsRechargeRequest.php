@@ -13,6 +13,11 @@ class SmsRechargeRequest extends Model
     /** @use HasFactory<SmsRechargeRequestFactory> */
     use HasFactory;
 
+    /**
+     * The most taka one recharge can be asked for or credited.
+     */
+    public const MAX_AMOUNT = 10000000;
+
     protected $fillable = [
         'school_id',
         'school_request_id',

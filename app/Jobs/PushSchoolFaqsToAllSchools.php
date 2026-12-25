@@ -28,7 +28,7 @@ class PushSchoolFaqsToAllSchools implements ShouldBeUniqueUntilProcessing, Shoul
 
     public function handle(PushSchoolFaqsService $pushFaqs): void
     {
-        $schools = School::query()->active()->whereNotNull('base_url')->where('base_url', '!=', '')->orderBy('name')->get();
+        $schools = School::query()->reachable()->orderBy('name')->get();
 
         foreach ($schools as $school) {
             try {

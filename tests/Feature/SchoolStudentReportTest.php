@@ -574,3 +574,12 @@ it('shows the monthly chart on the school page', function () {
     Livewire::test(EditSchool::class, ['record' => $school->id])
         ->assertSeeLivewire(MonthlyStudentsChart::class);
 });
+
+it('reaches only active schools that have a base URL', function () {
+    $reachable = School::factory()->create(['base_url' => 'https://reachable.test']);
+    School::factory()->create(['base_url' => null]);
+    School::factory()->create(['base_url' => '']);
+    School::factory()->inactive()->create(['base_url' => 'https://inactive.test']);
+
+    expect(School::query()->reachable()->pluck('id')->all())->toBe([$reachable->id]);
+});

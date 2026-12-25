@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasActiveScope;
 use Database\Factories\InvoiceSignatureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class InvoiceSignature extends Model
 {
     /** @use HasFactory<InvoiceSignatureFactory> */
-    use HasFactory, SoftDeletes;
+    use HasActiveScope, HasFactory, SoftDeletes;
 
     /**
      * Signature images are kept off the public disk: anyone with the link
@@ -60,12 +60,6 @@ class InvoiceSignature extends Model
         });
     }
 
-    #[Scope]
-    protected function active(Builder $query): void
-    {
-        $query->where('is_active', true);
-    }
-
     /**
      * The signature a new invoice starts with, if one is marked default.
      */
@@ -83,7 +77,7 @@ class InvoiceSignature extends Model
     public static function options(?int $currentId = null): array
     {
         return static::withTrashed()
-            ->where(fn (Builder $query) => $query->where('is_active', true)->whereNull('deleted_at'))
+            ->where(fn (Builder $query) => $query->active()->whereNull('deleted_at'))
             ->when($currentId !== null, fn (Builder $query) => $query->orWhere('id', $currentId))
             ->orderByDesc('is_default')
             ->orderBy('name')

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\SchoolFaqAudience;
 use App\Jobs\PushSchoolFaqsToAllSchools;
+use App\Models\Concerns\HasActiveScope;
+use App\Models\Concerns\HasOrderedScope;
 use Database\Factories\SchoolFaqFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 class SchoolFaq extends Model
 {
     /** @use HasFactory<SchoolFaqFactory> */
-    use HasFactory;
+    use HasActiveScope, HasFactory, HasOrderedScope;
 
     protected $fillable = [
         'category',
@@ -54,9 +56,8 @@ class SchoolFaq extends Model
     public static function payload(): array
     {
         return self::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
+            ->active()
+            ->ordered()
             ->get()
             ->map(fn (self $faq): array => [
                 'id' => $faq->id,

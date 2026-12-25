@@ -21,7 +21,7 @@ class PullSchoolStudentReports extends Command
 
     public function handle(PullSchoolStudentReportService $pullReport): int
     {
-        $schools = School::query()->active()->whereNotNull('base_url')->orderBy('name')->get();
+        $schools = School::query()->reachable()->orderBy('name')->get();
 
         if ($schools->isEmpty()) {
             $this->warn('No active school with a base URL to pull from.');

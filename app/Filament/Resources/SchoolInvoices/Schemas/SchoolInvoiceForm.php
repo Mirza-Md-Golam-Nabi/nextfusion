@@ -54,19 +54,15 @@ class SchoolInvoiceForm
                                 self::syncHeadcountFeeItems($get, $set);
                             }),
 
-                        Select::make('billing_month')
+                        self::monthSelect('billing_month')
                             ->label('Billing month')
-                            ->options(collect(range(1, 12))->mapWithKeys(fn (int $month): array => [$month => Carbon::create(2000, $month)->format('F')]))
-                            ->default(now()->subMonthNoOverflow()->month)
                             ->requiredWith('billing_year')
                             ->helperText('খালি রাখলে শুধু অন্য বিলের ইনভয়েস হবে।')
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
 
-                        Select::make('billing_year')
+                        self::yearSelect('billing_year')
                             ->label('Billing year')
-                            ->options(collect(range(now()->year + 1, now()->year - 3))->mapWithKeys(fn (int $year): array => [$year => (string) $year]))
-                            ->default(now()->subMonthNoOverflow()->year)
                             ->requiredWith('billing_month')
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::syncHeadcountFeeItems($get, $set)),
@@ -89,6 +85,27 @@ class SchoolInvoiceForm
 
                 self::notesAndSummary(),
             ]);
+    }
+
+    /**
+     * The month to bill, starting on last month - schools are billed after
+     * the month ends.
+     */
+    public static function monthSelect(string $name): Select
+    {
+        return Select::make($name)
+            ->options(collect(range(1, 12))->mapWithKeys(fn (int $month): array => [$month => Carbon::create(2000, $month)->format('F')]))
+            ->default(now()->subMonthNoOverflow()->month);
+    }
+
+    /**
+     * The year last month was in, with a few around it to choose from.
+     */
+    public static function yearSelect(string $name): Select
+    {
+        return Select::make($name)
+            ->options(collect(range(now()->year + 1, now()->year - 3))->mapWithKeys(fn (int $year): array => [$year => (string) $year]))
+            ->default(now()->subMonthNoOverflow()->year);
     }
 
     /**

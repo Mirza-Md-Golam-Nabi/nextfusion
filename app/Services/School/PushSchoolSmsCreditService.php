@@ -7,13 +7,12 @@ use App\Models\SmsRechargeRequest;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
 
 class PushSchoolSmsCreditService
 {
-    public function __construct(private SchoolRequestSignature $signature) {}
+    public function __construct(private SchoolClient $client) {}
 
     /**
      * পেমেন্ট নিশ্চিত হওয়ার পর স্কুলের সার্ভারে SMS balance যোগ করে, তারপর
@@ -30,34 +29,12 @@ class PushSchoolSmsCreditService
         // Loaded fresh: a list page may have loaded the school with only its name.
         $school = $rechargeRequest->school()->firstOrFail();
 
-        if (blank($school->base_url)) {
-            throw new RuntimeException('এই স্কুলের Base URL দেওয়া নেই।');
-        }
-
-        $body = json_encode([
+        $balance = $this->client->post($school, config('schools.sms_credit_path'), [
             'amount' => round($amount, 2),
             'reference' => $rechargeRequest->creditReference(),
             'recharge_request_id' => $rechargeRequest->school_request_id,
             'note' => 'SMS recharge',
-        ]);
-        $timestamp = (string) now()->timestamp;
-
-        $response = Http::withHeaders([
-            'X-Timestamp' => $timestamp,
-            'X-Signature' => $this->signature->sign($school->secret, $timestamp, $body),
-        ])
-            ->acceptJson()
-            ->withBody($body, 'application/json')
-            ->connectTimeout(config('schools.pull_connect_timeout_seconds'))
-            ->timeout(config('schools.pull_timeout_seconds'))
-            ->post(rtrim($school->base_url, '/').config('schools.sms_credit_path'))
-            ->throw();
-
-        $balance = $response->json('balance');
-
-        if (! is_numeric($balance)) {
-            throw new RuntimeException('স্কুলের উত্তরটা প্রত্যাশিত মতো নয়।');
-        }
+        ], 'balance', is_numeric(...));
 
         $rechargeRequest->update([
             'status' => SmsRechargeRequestStatus::Credited,

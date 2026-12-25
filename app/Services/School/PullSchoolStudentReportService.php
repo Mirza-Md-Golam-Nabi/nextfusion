@@ -8,14 +8,13 @@ use App\Models\SchoolStudentReport;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 
 class PullSchoolStudentReportService
 {
     public function __construct(
-        private SchoolRequestSignature $signature,
+        private SchoolClient $client,
         private StoreSchoolStudentReportService $storeReport,
     ) {}
 
@@ -28,23 +27,7 @@ class PullSchoolStudentReportService
      */
     public function handle(School $school): SchoolStudentReport
     {
-        if (blank($school->base_url)) {
-            throw new RuntimeException('এই স্কুলের Base URL দেওয়া নেই।');
-        }
-
-        $timestamp = (string) now()->timestamp;
-
-        $response = Http::withHeaders([
-            'X-Timestamp' => $timestamp,
-            'X-Signature' => $this->signature->sign($school->secret, $timestamp, $school->school_code),
-        ])
-            ->acceptJson()
-            ->connectTimeout(config('schools.pull_connect_timeout_seconds'))
-            ->timeout(config('schools.pull_timeout_seconds'))
-            ->get(rtrim($school->base_url, '/').config('schools.pull_path'))
-            ->throw();
-
-        $report = (array) $response->json();
+        $report = (array) $this->client->get($school, config('schools.pull_path'))->json();
 
         $isUsable = Validator::make($report, [
             'school_id' => ['required', 'string'],

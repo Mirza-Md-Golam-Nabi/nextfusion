@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasActiveScope;
 use Database\Factories\SchoolFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 class School extends Model
 {
     /** @use HasFactory<SchoolFactory> */
-    use HasFactory;
+    use HasActiveScope, HasFactory;
 
     protected $fillable = [
         'name',
@@ -115,9 +116,13 @@ class School extends Model
     }
 
     // Scopes
-    public function scopeActive(Builder $query): void
+    /**
+     * Active schools with a base URL - the ones that can be pushed to or
+     * pulled from.
+     */
+    public function scopeReachable(Builder $query): void
     {
-        $query->where('is_active', true);
+        $query->active()->whereNotNull('base_url')->where('base_url', '!=', '');
     }
 
     /**
@@ -127,9 +132,14 @@ class School extends Model
     public function scopeOverdue(Builder $query): void
     {
         $query
-            ->where('is_active', true)
+            ->active()
             ->whereDoesntHave('reports', fn (Builder $query) => $query
                 ->where('reported_at', '>=', now()->subDays(config('schools.stale_after_days'))));
+    }
+
+    public function hasBaseUrl(): bool
+    {
+        return filled($this->base_url);
     }
 
     /**

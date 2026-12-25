@@ -101,7 +101,7 @@ README.md-তে Nginx / Supervisor / cron সহ সাধারণ VPS deploy-
 | `app/Http/Middleware/` | `SetLocale`, `HandleInertiaRequests`, `VerifySchoolSignature` |
 | `app/Http/Requests/` | `StoreContactMessageRequest`, `StoreSchoolReportRequest`, `StoreSmsRechargeRequestRequest`, `StoreSmsVendorAlertRequest` |
 | `app/Http/Resources/` | Inertia-র জন্য API Resource (`ProductCardResource`, `ProductResource`, `PostResource`, `TeamMemberResource`, `TestimonialResource`, `Concerns/ResolvesMediaUrls`) |
-| `app/Models/` | Model ও `Concerns/HasTranslations` |
+| `app/Models/` | Model ও `Concerns/` - `HasTranslations`, `HasActiveScope` (`active()`), `HasOrderedScope` (`ordered()` - sort_order, id) |
 | `app/Services/Invoice/` | `CreateMonthlyInvoiceService`, `GenerateMonthlyInvoicesService`, `InvoiceIssuer`, `AmountInWords` |
 | `app/Services/School/` | Signature, pull / push / store service ([০.৯](#০৯-central--school-সংযোগ)) |
 | `resources/js/` | Inertia React পেজ, layout, component |
@@ -179,7 +179,7 @@ Header: `X-School-Id` (school_code), `X-Timestamp`, `X-Signature` (raw body-র 
 
 ### Central → স্কুল (`app/Services/School/Push*`, `Pull*`)
 
-সব request-এ `X-Timestamp` ও `X-Signature`, `acceptJson()`, connect timeout ১০s, timeout ২০s, `->throw()`। URL = `rtrim(school.base_url, '/') . config path`।
+সব request যায় `App\Services\School\SchoolClient` দিয়ে (`get()`, `post()`, পুরো তালিকার জন্য `postList()`) - নতুন কিছু পাঠাতেও এটাই ব্যবহার করুন। সব request-এ `X-Timestamp` ও `X-Signature`, `acceptJson()`, connect timeout ১০s, timeout ২০s, `->throw()`। URL = `rtrim(school.base_url, '/') . config path`।
 
 | Service | Method + স্কুলের path | Signed payload | স্কুলের সফল উত্তর |
 |---|---|---|---|

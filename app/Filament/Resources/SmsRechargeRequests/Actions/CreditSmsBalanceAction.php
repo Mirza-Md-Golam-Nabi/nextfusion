@@ -35,7 +35,7 @@ class CreditSmsBalanceAction
                     ->numeric()
                     ->required()
                     ->minValue(1)
-                    ->maxValue(10000000),
+                    ->maxValue(SmsRechargeRequest::MAX_AMOUNT),
             ])
             ->action(fn (SmsRechargeRequest $record, array $data) => self::credit($record, (float) $data['amount']));
     }

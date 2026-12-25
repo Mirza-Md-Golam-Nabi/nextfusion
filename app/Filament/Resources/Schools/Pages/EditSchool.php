@@ -36,7 +36,7 @@ class EditSchool extends EditRecord
     {
         $school = $this->getRecord();
 
-        if ($school->wasChanged('sms_rate_per_sms') && $school->sms_rate_per_sms !== null && filled($school->base_url)) {
+        if ($school->wasChanged('sms_rate_per_sms') && PushSmsRateAction::canPush($school)) {
             PushSmsRateAction::push($school);
         }
     }

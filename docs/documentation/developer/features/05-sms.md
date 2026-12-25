@@ -25,8 +25,8 @@
 | অংশ | ফাইল |
 |---|---|
 | Resources | `app/Filament/Resources/{SmsVendors, SmsResponseCodes, SmsRechargeRequests, SmsVendorAlerts}/` |
-| Actions | `SmsRechargeRequests/Actions/CreditSmsBalanceAction`, `Schools/Actions/{PushSmsRateAction, PushSmsVendorsAction, PushSmsResponseCodesAction, PushToAllSchoolsAction}` |
-| Services (`app/Services/School/`) | `PushSchoolSmsRateService`, `PushSchoolSmsVendorsService`, `PushSchoolSmsResponseCodesService`, `PushSchoolSmsCreditService`, `StoreSmsRechargeRequestService`, `StoreSmsVendorAlertService`, `SchoolSecretBox` |
+| Actions | `SmsRechargeRequests/Actions/CreditSmsBalanceAction`, `Schools/Actions/{PushSmsRateAction, PushSmsVendorsAction, PushSmsResponseCodesAction, PushToSchoolAction, PushToAllSchoolsAction}` |
+| Services (`app/Services/School/`) | `SchoolClient`, `PushSchoolSmsRateService`, `PushSchoolSmsVendorsService`, `PushSchoolSmsResponseCodesService`, `PushSchoolSmsCreditService`, `StoreSmsRechargeRequestService`, `StoreSmsVendorAlertService`, `SchoolSecretBox` |
 | Controllers / Requests | `SmsRechargeRequestController` + `StoreSmsRechargeRequestRequest`, `SmsVendorAlertController` + `StoreSmsVendorAlertRequest` |
 | Models | `SmsVendor`, `SmsResponseCode`, `SmsRechargeRequest`, `SmsVendorAlert` (+ `School.sms_rate_per_sms`) |
 | Enums | `SmsVendorDriver` (শুধু `bulksmsbd`), `SmsRechargeRequestStatus` (pending / credited) |
@@ -87,15 +87,15 @@ Seeder: BulkSMSBD-এর ২০টি কোড; success শুধু `202`; `AC
 
 ## ৫.৭ "সব স্কুলে পাঠান"
 
-`PushToAllSchoolsAction::make(what, warning, push, describeFailure, retryLabel)` - generic action, `ListSmsVendors` ও `ManageSmsResponseCodes` header-এ। active ও `base_url` not null / not empty স্কুলে লুপ; সব সফল → success; নইলে persistent danger, body-তে প্রতিটা ব্যর্থ স্কুল ও retry বাটনের নাম।
+`PushToAllSchoolsAction::make(what, warning, push, describeFailure, retryLabel)` - generic action, `ListSmsVendors` ও `ManageSmsResponseCodes` header-এ। `School::reachable()` স্কুলে লুপ; সব সফল → success; নইলে persistent danger, body-তে প্রতিটা ব্যর্থ স্কুল ও retry বাটনের নাম।
 
-Per-school retry: `PushSmsVendorsAction`, `PushSmsResponseCodesAction` (EditSchool header, `base_url` থাকলে)।
+Per-school retry: `PushSmsVendorsAction`, `PushSmsResponseCodesAction` (EditSchool header, `base_url` থাকলে)। সব "এক স্কুলে পাঠান" বাটন `PushToSchoolAction::make()` (বাটন) ও `PushToSchoolAction::push($school, $what, $service)` (পাঠানো ও notification) দিয়ে তৈরি।
 
 ## ৫.৮ Recharge request
 
 **গ্রহণ:** `POST /api/sms-recharge-requests` (signed) → `StoreSmsRechargeRequestRequest`: `request_id` int ≥ 1, `amount` 1 - 10,000,000, `rate_per_sms`, `estimated_sms`, `note` max 1000, `requested_by.{name, phone, email}`, `requested_at` → `StoreSmsRechargeRequestService` - `firstOrCreate((school_id, school_request_id))`, `requested_at` central timezone-এ (না থাকলে now)। উত্তর `{message, id, status}`, 201 / 200।
 
-**Credit:** `CreditSmsBalanceAction` (pending-এ visible; amount ডিফল্ট চাওয়া টাকা, 1 - 10,000,000) → `PushSchoolSmsCreditService::handle($request, $amount, $user)`:
+**Credit:** `CreditSmsBalanceAction` (pending-এ visible; amount ডিফল্ট চাওয়া টাকা, 1 - `SmsRechargeRequest::MAX_AMOUNT` = 10,000,000) → `PushSchoolSmsCreditService::handle($request, $amount, $user)`:
 
 1. school fresh load (list query শুধু `id, name` load করে)
 2. `POST {base_url}/api/central/sms-credit`, body `{amount, reference: "central-recharge-{id}", recharge_request_id: school_request_id, note: "SMS recharge"}`

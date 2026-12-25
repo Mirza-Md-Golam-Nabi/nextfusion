@@ -100,7 +100,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 - `hasInvoiceFor()` - সেই মাসের **cancelled নয়** এমন ইনভয়েস আছে
 - `reportFor($year, $month)` null
 
-নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `vat_percent` = Setting `invoice_vat_percent`, `notes` = `invoice_default_notes`, `invoice_signature_id` = `$signatureId`) + `headcountFeeItems()`-এর লাইনগুলো।
+নইলে transaction-এ: invoice (`billToFor()`, `defaultDates()` = আজ ও আজ + `invoice_due_days` (ডিফল্ট `DEFAULT_DUE_DAYS = 10`), `defaultTerms()` = `vat_percent` (Setting `invoice_vat_percent`) ও `notes` (`invoice_default_notes`), `invoice_signature_id` = `$signatureId`) + `headcountFeeItems()`-এর লাইনগুলো।
 
 **মাথাপিছু লাইন** (`headcountFeeItems($year, $month, $report, $rate)`):
 
@@ -117,7 +117,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 
 `GenerateMonthlyInvoicesService::handle($year, $month, ?int $signatureId = null)` - সব active স্কুলে লুপ, `['created' => int, 'skipped' => list<string>]`।
 
-`GenerateMonthlyInvoicesAction` - ডিফল্ট আগের মাস (`subMonthNoOverflow`), বছর পরের বছর থেকে ৩ বছর আগে; `SchoolInvoiceForm::signatureField()` (ডিফল্ট `InvoiceSignature::defaultId()`) - সব draft-এ একই সিগনেচার; skipped বার্তা `Str::limit(600)`; skipped থাকলে persistent।
+`GenerateMonthlyInvoicesAction` - `SchoolInvoiceForm::monthSelect()` / `yearSelect()` (ফর্মের সাথে একই; ডিফল্ট আগের মাস, বছর পরের বছর থেকে ৩ বছর আগে); `SchoolInvoiceForm::signatureField()` (ডিফল্ট `InvoiceSignature::defaultId()`) - সব draft-এ একই সিগনেচার; skipped বার্তা `Str::limit(600)`; skipped থাকলে persistent।
 
 ## ৪.৫ ফর্ম (নিজে তৈরি)
 
@@ -136,7 +136,7 @@ Index: `(status, due_date)`, `(school_id, billing_year, billing_month)` (unique 
 - `signatureField()` - `invoice_signature_id` Select, দুই ফর্মে ও `GenerateMonthlyInvoicesAction`-এ ([৪.১৩](#৪১৩-authorized-signatures))
 - `billingPeriodFields()` (শুধু `CustomInvoiceForm`) - `period_start` / `period_end`, `requiredWith` একে অপরের, `period_end` `afterOrEqual('period_start')`
 - Summary-তে ঘরের ক্রম: `vat_percent`, `discount_amount`; preview Subtotal, VAT, Subtotal + VAT, Discount, Total payable
-- `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` Setting থেকে; create ও edit-এর পর View-এ redirect
+- `CreateSchoolInvoice::fillForm()` - `vat_percent` ও `notes` `CreateMonthlyInvoiceService::defaultTerms()` থেকে; create ও edit-এর পর View-এ redirect
 
 ## ৪.৬ Issue, Payment, Cancel
 

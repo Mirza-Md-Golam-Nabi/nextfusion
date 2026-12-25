@@ -21,7 +21,7 @@
 | অংশ | ফাইল |
 |---|---|
 | Resource | `app/Filament/Resources/Schools/` - `SchoolResource` (slug `school-management`), `Schemas/SchoolForm`, `Tables/SchoolsTable`, `Pages/{ListSchools, CreateSchool, EditSchool}`, `RelationManagers/ReportsRelationManager`, `Widgets/MonthlyStudentsChart` |
-| Actions | `Schools/Actions/{PullStudentReportAction, PushSmsRateAction, PushSmsVendorsAction, PushSmsResponseCodesAction, PushToAllSchoolsAction, RegenerateSecretAction}` |
+| Actions | `Schools/Actions/{PullStudentReportAction, PushSmsRateAction, PushSmsVendorsAction, PushSmsResponseCodesAction, PushToSchoolAction, PushToAllSchoolsAction, RegenerateSecretAction}` |
 | Widget | `app/Filament/Widgets/SchoolStatsOverview.php` |
 | Services | `app/Services/School/{SchoolRequestSignature, PullSchoolStudentReportService, StoreSchoolStudentReportService}` |
 | Controller / Request | `SchoolReportController`, `StoreSchoolReportRequest` |
@@ -69,12 +69,14 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 | `School::generateCode()` | `SCH-` + `Str::upper(Str::random(8))`, unique না হওয়া পর্যন্ত loop |
 | `School::generateSecret()` / `regenerateSecret()` | নতুন secret; পুরনোটা সাথে সাথে দুই দিকেই অচল |
 | `reportFor($year, $month)` | সেই মাসের রিপোর্ট |
-| `scopeActive()` | `is_active = true` |
+| `active()` scope | `is_active = true` (`HasActiveScope` trait) |
+| `scopeReachable()` | active এবং `base_url` null বা ফাঁকা নয় - সব স্কুলে push / pull-এর একমাত্র query |
+| `hasBaseUrl()` | `filled(base_url)` |
 | `scopeOverdue()` | active এবং `schools.stale_after_days` (৩৫)-এর মধ্যে কোনো রিপোর্ট নেই |
 | `isStale()` | `latestReport` নেই বা `reported_at < now - 35 days` |
 | `envValues()` | `CENTRAL_URL`, `CENTRAL_SCHOOL_ID`, `CENTRAL_SECRET` |
 | `SchoolStudentReport::period_label` | `F Y` |
-| `SchoolStudentReport::countsSummary()` | `"450 student(s), 25 teacher(s), 8 staff"` - null teacher / staff বাদ (pull command-এর output) |
+| `SchoolStudentReport::countsSummary()` | `"450 student(s), 25 teacher(s), 8 staff"` - null teacher / staff বাদ (pull command-এর output); একক শব্দগুলো argument দিয়ে বদলানো যায় (Fetch Now-এর বার্তায় `জন student`) |
 
 ## ৩.৪ রিপোর্ট গ্রহণ (push)
 
@@ -104,7 +106,7 @@ Unique: `(school_id, report_year, report_month)` - প্রতি স্কু�
 | জায়গা | আচরণ |
 |---|---|
 | `PullStudentReportAction` (`pullStudentReport`, "Fetch Now") | `base_url` থাকলে visible; table row (iconButton) ও Edit header; সফল notification `"{name}: 450 জন student, 25 জন teacher, 8 জন staff"` (null teacher / staff বাদ) |
-| `ListSchools` header `pullAllStudentReports` ("Fetch All") | confirmation; active + `whereNotNull('base_url')`; ব্যর্থদের নাম `e()` করে `<br>` দিয়ে notification body-তে; কিছু ব্যর্থ হলে warning + persistent |
+| `ListSchools` header `pullAllStudentReports` ("Fetch All") | confirmation; `School::reachable()`; ব্যর্থদের নাম `e()` করে `<br>` দিয়ে notification body-তে; কিছু ব্যর্থ হলে warning + persistent |
 | `schools:pull-student-reports` | একই query; প্রতিটার ফল console-এ (`countsSummary()`); ব্যর্থ থাকলে FAILURE |
 
 `describeFailure()` বার্তা: ConnectionException → সংযোগ যায়নি; 401 → `.env` মেলান; অন্য status → "স্কুলের সার্ভার {status} উত্তর দিয়েছে।"; বাকি → exception message।

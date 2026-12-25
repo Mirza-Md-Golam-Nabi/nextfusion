@@ -5,6 +5,7 @@ use App\Enums\SchoolReportSource;
 use App\Filament\Resources\CustomInvoices\Pages\CreateCustomInvoice;
 use App\Filament\Resources\CustomInvoices\Pages\EditCustomInvoice;
 use App\Filament\Resources\InvoiceSignatures\Pages\ManageInvoiceSignatures;
+use App\Filament\Resources\SchoolInvoices\Actions\PrintInvoiceAction;
 use App\Filament\Resources\SchoolInvoices\Pages\CreateSchoolInvoice;
 use App\Filament\Resources\SchoolInvoices\Pages\ListSchoolInvoices;
 use App\Filament\Resources\SchoolInvoices\Pages\ViewSchoolInvoice;
@@ -17,7 +18,6 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -43,7 +43,7 @@ function signatureWithImage(array $attributes = [], string $contents = 'signatur
 
 function printedInvoice(SchoolInvoice $invoice)
 {
-    return test()->get(Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]))->assertOk();
+    return test()->get(PrintInvoiceAction::url($invoice))->assertOk();
 }
 
 it('adds a signature with its image on the private disk', function () {

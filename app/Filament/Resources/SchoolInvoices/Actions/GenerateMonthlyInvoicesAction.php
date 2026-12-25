@@ -3,14 +3,11 @@
 namespace App\Filament\Resources\SchoolInvoices\Actions;
 
 use App\Filament\Resources\SchoolInvoices\Schemas\SchoolInvoiceForm;
-use App\Models\InvoiceSignature;
 use App\Services\Invoice\GenerateMonthlyInvoicesService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class GenerateMonthlyInvoicesAction
@@ -27,19 +24,12 @@ class GenerateMonthlyInvoicesAction
             ->color('gray')
             ->modalHeading('Generate monthly invoices')
             ->modalDescription('প্রতিটা active স্কুলের ওই মাসের student সংখ্যা × প্রতি student চার্জ দিয়ে Draft ইনভয়েস তৈরি হবে। যেসব স্কুলের ইনভয়েস আগেই আছে, রিপোর্ট আসেনি বা চার্জ ঠিক করা নেই — সেগুলো বাদ যাবে।')
-            ->fillForm(fn (): array => [
-                'month' => now()->subMonthNoOverflow()->month,
-                'year' => now()->subMonthNoOverflow()->year,
-                'invoice_signature_id' => InvoiceSignature::defaultId(),
-            ])
             ->schema([
                 Grid::make(2)
                     ->schema([
-                        Select::make('month')
-                            ->options(collect(range(1, 12))->mapWithKeys(fn (int $month): array => [$month => Carbon::create(2000, $month)->format('F')]))
+                        SchoolInvoiceForm::monthSelect('month')
                             ->required(),
-                        Select::make('year')
-                            ->options(collect(range(now()->year + 1, now()->year - 3))->mapWithKeys(fn (int $year): array => [$year => (string) $year]))
+                        SchoolInvoiceForm::yearSelect('year')
                             ->required(),
                     ]),
                 SchoolInvoiceForm::signatureField()

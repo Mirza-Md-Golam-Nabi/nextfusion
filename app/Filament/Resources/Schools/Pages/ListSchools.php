@@ -42,7 +42,7 @@ class ListSchools extends ListRecords
                 ->modalDescription('প্রতিটা active স্কুলের সার্ভারকে এখনই জিজ্ঞেস করা হবে। স্কুল বেশি হলে একটু সময় লাগতে পারে।')
                 ->modalSubmitActionLabel('শুরু করুন')
                 ->action(function (PullSchoolStudentReportService $pullReport): void {
-                    $schools = School::query()->active()->whereNotNull('base_url')->orderBy('name')->get();
+                    $schools = School::query()->reachable()->orderBy('name')->get();
                     $failures = [];
 
                     foreach ($schools as $school) {

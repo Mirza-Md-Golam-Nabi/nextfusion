@@ -45,12 +45,12 @@ class SchoolStudentReport extends Model
      * The reported counts in one line, e.g. "450 student(s), 25 teacher(s), 8 staff" —
      * teachers and staff are left out when the school did not send them.
      */
-    public function countsSummary(): string
+    public function countsSummary(string $students = 'student(s)', string $teachers = 'teacher(s)', string $staff = 'staff'): string
     {
         return collect([
-            "{$this->total_students} student(s)",
-            $this->total_teachers === null ? null : "{$this->total_teachers} teacher(s)",
-            $this->total_staff === null ? null : "{$this->total_staff} staff",
+            "{$this->total_students} {$students}",
+            $this->total_teachers === null ? null : "{$this->total_teachers} {$teachers}",
+            $this->total_staff === null ? null : "{$this->total_staff} {$staff}",
         ])->filter()->implode(', ');
     }
 

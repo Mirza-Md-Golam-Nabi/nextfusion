@@ -7,13 +7,13 @@ use App\Filament\Resources\CustomInvoices\CustomInvoiceResource;
 use App\Filament\Resources\CustomInvoices\Pages\CreateCustomInvoice;
 use App\Filament\Resources\CustomInvoices\Pages\ListCustomInvoices;
 use App\Filament\Resources\CustomInvoices\Pages\ViewCustomInvoice;
+use App\Filament\Resources\SchoolInvoices\Actions\PrintInvoiceAction;
 use App\Filament\Resources\SchoolInvoices\Pages\ListSchoolInvoices;
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Models\School;
 use App\Models\SchoolInvoice;
 use App\Models\Setting;
 use App\Models\User;
-use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -104,7 +104,7 @@ it('prints VAT, then subtotal plus VAT, then the discount', function () {
 
     expect($invoice->refresh()->total)->toBe('85.00');
 
-    $this->get(Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]))
+    $this->get(PrintInvoiceAction::url($invoice))
         ->assertOk()
         ->assertSeeInOrder(['Subtotal', '100.00', 'VAT (5%)', '5.00', 'Subtotal + VAT', '105.00', 'Discount', '20.00', 'Total', '85.00']);
 });
@@ -175,7 +175,7 @@ it('prints for the client and links back to the custom invoice', function () {
         'period_end' => '2026-12-31',
     ]), unitPrice: 3000);
 
-    $this->get(Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]))
+    $this->get(PrintInvoiceAction::url($invoice))
         ->assertOk()
         ->assertSee('Rahman Traders')
         ->assertSee('Website design')

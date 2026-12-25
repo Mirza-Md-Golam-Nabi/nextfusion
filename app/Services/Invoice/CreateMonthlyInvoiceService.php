@@ -48,8 +48,7 @@ class CreateMonthlyInvoiceService
                 ...self::defaultDates(),
                 'billing_year' => $year,
                 'billing_month' => $month,
-                'vat_percent' => (float) (Setting::get('invoice_vat_percent') ?: 0),
-                'notes' => Setting::get('invoice_default_notes'),
+                ...self::defaultTerms(),
                 'invoice_signature_id' => $signatureId,
             ]);
 
@@ -85,6 +84,19 @@ class CreateMonthlyInvoiceService
             'bill_to_phone' => $school->billing_phone,
             'bill_to_email' => $school->billing_email,
             'bill_to_address' => $school->billing_address,
+        ];
+    }
+
+    /**
+     * The VAT and notes from Site settings every new invoice starts with.
+     *
+     * @return array{vat_percent: float, notes: ?string}
+     */
+    public static function defaultTerms(): array
+    {
+        return [
+            'vat_percent' => (float) (Setting::get('invoice_vat_percent') ?: 0),
+            'notes' => Setting::get('invoice_default_notes'),
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SmsRechargeRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,7 +24,7 @@ class StoreSmsRechargeRequestRequest extends FormRequest
         return [
             'school_id' => ['required', 'string'],
             'request_id' => ['required', 'integer', 'min:1'],
-            'amount' => ['required', 'numeric', 'min:1', 'max:10000000'],
+            'amount' => ['required', 'numeric', 'min:1', 'max:'.SmsRechargeRequest::MAX_AMOUNT],
             'rate_per_sms' => ['nullable', 'numeric', 'min:0'],
             'estimated_sms' => ['nullable', 'integer', 'min:0'],
             'note' => ['nullable', 'string', 'max:1000'],

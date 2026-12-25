@@ -4,6 +4,7 @@ use App\Enums\InvoiceItemType;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SchoolReportSource;
+use App\Filament\Resources\SchoolInvoices\Actions\PrintInvoiceAction;
 use App\Filament\Resources\SchoolInvoices\Pages\CreateSchoolInvoice;
 use App\Filament\Resources\SchoolInvoices\Pages\ListSchoolInvoices;
 use App\Filament\Resources\SchoolInvoices\Pages\ViewSchoolInvoice;
@@ -13,7 +14,6 @@ use App\Models\SchoolInvoice;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Invoice\CreateMonthlyInvoiceService;
-use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -41,11 +41,6 @@ beforeEach(function () {
 function invoiceItemTypeValue(InvoiceItemType|string|null $type): ?string
 {
     return $type instanceof InvoiceItemType ? $type->value : $type;
-}
-
-function printUrl(SchoolInvoice $invoice): string
-{
-    return Filament::getPanel('admin')->route('school-invoices.print', ['invoice' => $invoice]);
 }
 
 it('drafts a month invoice from the reported student count and the school rate', function () {
@@ -268,6 +263,14 @@ describe('admin panel', function () {
             ->and(SchoolInvoice::sole()->school_id)->toBe($this->school->id);
     });
 
+    it('starts Generate monthly invoices on last month', function () {
+        $this->travelTo(now()->setDate(2027, 1, 31));
+
+        Livewire::test(ListSchoolInvoices::class)
+            ->mountAction('generateMonthly')
+            ->assertSchemaStateSet(['month' => 12, 'year' => 2026]);
+    });
+
     it('issues a draft, then locks it against editing and deleting', function () {
         $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee()->create();
 
@@ -324,7 +327,7 @@ describe('admin panel', function () {
 
         $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee(240, 12.5)->issued()->create(['bill_to_name' => 'Al Helal Academy']);
 
-        $this->get(printUrl($invoice))
+        $this->get(PrintInvoiceAction::url($invoice))
             ->assertOk()
             ->assertSee($invoice->invoice_number)
             ->assertSee('NextFusion Ltd.')
@@ -337,7 +340,7 @@ describe('admin panel', function () {
     it('marks a draft invoice as such on the printout', function () {
         $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee()->create();
 
-        $this->get(printUrl($invoice))
+        $this->get(PrintInvoiceAction::url($invoice))
             ->assertOk()
             ->assertSee('DRAFT-'.str_pad((string) $invoice->id, 4, '0', STR_PAD_LEFT));
     });
@@ -346,5 +349,5 @@ describe('admin panel', function () {
 it('keeps the printout away from guests', function () {
     $invoice = SchoolInvoice::factory()->for($this->school)->withStudentFee()->create();
 
-    $this->get(printUrl($invoice))->assertRedirect();
+    $this->get(PrintInvoiceAction::url($invoice))->assertRedirect();
 });

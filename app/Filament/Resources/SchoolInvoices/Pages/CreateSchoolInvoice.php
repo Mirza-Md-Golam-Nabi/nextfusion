@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\SchoolInvoices\Pages;
 
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
-use App\Models\Setting;
+use App\Services\Invoice\CreateMonthlyInvoiceService;
 use Filament\Resources\Pages\CreateRecord;
 
 /**
@@ -21,8 +21,7 @@ class CreateSchoolInvoice extends CreateRecord
 
         $this->form->fill([
             ...$this->form->getRawState(),
-            'vat_percent' => (float) (Setting::get('invoice_vat_percent') ?: 0),
-            'notes' => Setting::get('invoice_default_notes'),
+            ...CreateMonthlyInvoiceService::defaultTerms(),
         ]);
     }
 

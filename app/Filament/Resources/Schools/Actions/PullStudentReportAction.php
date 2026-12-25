@@ -21,7 +21,7 @@ class PullStudentReportAction
             ->label('Fetch Now')
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('info')
-            ->visible(fn (School $record): bool => filled($record->base_url))
+            ->visible(fn (School $record): bool => $record->hasBaseUrl())
             ->action(function (School $record): void {
                 try {
                     $report = app(PullSchoolStudentReportService::class)->handle($record);
@@ -37,14 +37,8 @@ class PullStudentReportAction
                     return;
                 }
 
-                $counts = collect([
-                    "{$report->total_students} জন student",
-                    $report->total_teachers === null ? null : "{$report->total_teachers} জন teacher",
-                    $report->total_staff === null ? null : "{$report->total_staff} জন staff",
-                ])->filter()->implode(', ');
-
                 Notification::make()
-                    ->title("{$record->name}: {$counts}")
+                    ->title("{$record->name}: ".$report->countsSummary('জন student', 'জন teacher', 'জন staff'))
                     ->success()
                     ->send();
             });
